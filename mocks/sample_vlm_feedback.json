@@ -1,0 +1,8 @@
+{
+  "is_valid": false,
+  "missing_objects": [],
+  "failed_relations": [
+    "lamp_01 on_top_of desk_01"
+  ],
+  "fix_suggestion": "La lampada non e' sopra la scrivania: alzarla sulla superficie."
+}

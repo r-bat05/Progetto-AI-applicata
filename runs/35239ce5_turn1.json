@@ -1,0 +1,159 @@
+{
+  "run_id": "35239ce5",
+  "turn": 1,
+  "user_command": "sposta la lampada a sinistra",
+  "plan": {
+    "transcript": "sposta la lampada a sinistra",
+    "actions": [
+      {
+        "op": "move_relative",
+        "object_id": "lamp_01",
+        "description": null,
+        "relation": "left_of",
+        "target_id": "desk_01",
+        "lighting_preset": null,
+        "camera_focal_mm": null,
+        "camera_height_delta": null
+      }
+    ]
+  },
+  "graph_before": {
+    "scene_id": "demo_study",
+    "lighting_preset": "morning_sun",
+    "camera_position": [
+      3.0,
+      -3.0,
+      2.0
+    ],
+    "camera_target": [
+      0.0,
+      0.0,
+      0.8
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+      {
+        "id": "desk_01",
+        "description": "wooden desk",
+        "mesh_path": "mocks/dummy_asset.glb",
+        "position": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "rotation_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": 1.0,
+        "bbox_size": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "spatial_relation": null
+      },
+      {
+        "id": "lamp_01",
+        "description": "vintage brass desk lamp",
+        "mesh_path": "mocks/dummy_asset.glb",
+        "position": [
+          0.2,
+          0.0,
+          1.15
+        ],
+        "rotation_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": 0.3,
+        "bbox_size": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "spatial_relation": {
+          "relation": "on_top_of",
+          "target_id": "desk_01"
+        }
+      }
+    ]
+  },
+  "graph_after": {
+    "scene_id": "demo_study",
+    "lighting_preset": "morning_sun",
+    "camera_position": [
+      3.0,
+      -3.0,
+      2.0
+    ],
+    "camera_target": [
+      0.0,
+      0.0,
+      0.8
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+      {
+        "id": "desk_01",
+        "description": "wooden desk",
+        "mesh_path": "mocks/dummy_asset.glb",
+        "position": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "rotation_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": 1.0,
+        "bbox_size": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "spatial_relation": null
+      },
+      {
+        "id": "lamp_01",
+        "description": "vintage brass desk lamp",
+        "mesh_path": "mocks/dummy_asset.glb",
+        "position": [
+          0.2,
+          0.0,
+          1.15
+        ],
+        "rotation_deg": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": 0.3,
+        "bbox_size": [
+          0.3,
+          0.3,
+          0.3
+        ],
+        "spatial_relation": {
+          "relation": "on_top_of",
+          "target_id": "desk_01"
+        }
+      }
+    ]
+  },
+  "render_path": "C:\\Users\\david\\Documents\\UNIMORE_TRIENNALE_PC\\ia_applicata\\progetto\\Progetto-AI-applicata\\mocks\\sample_render.png",
+  "glb_path": "C:\\Users\\david\\Documents\\UNIMORE_TRIENNALE_PC\\ia_applicata\\progetto\\Progetto-AI-applicata\\mocks\\dummy_asset.glb",
+  "assets": [],
+  "vlm_feedback": {
+    "is_valid": true,
+    "missing_objects": [],
+    "failed_relations": [],
+    "fix_suggestion": ""
+  },
+  "attempt": 0,
+  "duration_s": 0.0
+}

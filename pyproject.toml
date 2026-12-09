@@ -1,0 +1,13 @@
+[project]
+name = "progetto-c4"
+version = "0.1.0"
+description = "C4 - Costruire scene 3D parlando"
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.6",
+    "openai>=1.40",
+    "python-dotenv>=1.0",
+]
+# Dipendenze pesanti: aggiungetele quando servono, es.
+#   uv add faster-whisper          (Membro 2)
+#   uv add torch open_clip_torch   (Membro 3)
