@@ -1,60 +1,26 @@
 {
-  "scene_id": "demo_study",
+  "scene_id": "test_studio_01",
   "lighting_preset": "morning_sun",
-  "camera_position": [
-    3.0,
-    -3.0,
-    2.0
-  ],
-  "camera_target": [
-    0.0,
-    0.0,
-    0.8
-  ],
+  "camera_position": [0.0, -3.2, 1.5],
+  "camera_target": [0.0, 0.0, 0.7],
   "camera_focal_mm": 35.0,
   "objects": [
     {
       "id": "desk_01",
       "description": "wooden desk",
-      "mesh_path": "mocks/dummy_asset.glb",
-      "position": [
-        0.0,
-        0.0,
-        0.5
-      ],
-      "rotation_deg": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "mesh_path": null,
+      "position": [0.0, 0.0, 0.0],
+      "rotation_deg": [0.0, 0.0, 0.0],
       "scale": 1.0,
-      "bbox_size": [
-        1.0,
-        1.0,
-        1.0
-      ],
       "spatial_relation": null
     },
     {
       "id": "lamp_01",
-      "description": "vintage brass desk lamp",
-      "mesh_path": "mocks/dummy_asset.glb",
-      "position": [
-        0.2,
-        0.0,
-        1.15
-      ],
-      "rotation_deg": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "scale": 0.3,
-      "bbox_size": [
-        0.3,
-        0.3,
-        0.3
-      ],
+      "description": "desk lamp",
+      "mesh_path": null,
+      "position": [0.0, 0.0, 0.0],
+      "rotation_deg": [0.0, 0.0, 0.0],
+      "scale": 1.0,
       "spatial_relation": {
         "relation": "on_top_of",
         "target_id": "desk_01"
