@@ -1,0 +1,34 @@
+"""Modulo 3 - Configurazione: percorsi, modello CLIP, soglia e device.
+
+Importare questo file e' leggero: torch viene caricato solo da get_device().
+"""
+from pathlib import Path
+
+# Percorsi interni (assoluti: non dipendono dalla cartella di lancio)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = REPO_ROOT / "data" / "asset_pipeline"   # catalogo, miniature, pesi, indice
+CACHE_DIR = REPO_ROOT / "assets_cache"             # .glb pronti
+
+# mesh_path del cubo di prova: relativo alla radice, con "/" (vedi contracts.py)
+MOCK_MESH_PATH = "mocks/dummy_asset.glb"
+
+# Modello CLIP (open_clip)
+CLIP_MODEL_NAME = "ViT-B-32"
+CLIP_PRETRAINED = "laion2b_s34b_b79k"
+
+# Score CLIP minimo per usare Poly Haven invece di TripoSR (si calibra al passo 8)
+THRESHOLD: float | None = None
+
+# In esecuzione CLIP gira su CPU: la GPU resta a Ollama e Blender
+INFERENCE_DEVICE = "cpu"
+
+
+def get_device() -> str:
+    """Device per training e indicizzazione: cuda, altrimenti mps, altrimenti cpu."""
+    import torch  # import locale: e' lento e allo stub non serve
+
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"

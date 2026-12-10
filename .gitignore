@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Modulo 3: dati, pesi e asset generati
+/data/
+/assets_cache/

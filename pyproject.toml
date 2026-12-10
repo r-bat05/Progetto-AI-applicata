@@ -7,6 +7,12 @@ dependencies = [
     "pydantic>=2.6",
     "openai>=1.40",
     "python-dotenv>=1.0",
+    "torch>=2.14.1",
+    "open-clip-torch>=4.3.0",
+    "pillow>=12.3.0",
+    "numpy>=2.2.6",
+    "requests>=2.34.2",
+    "trimesh>=5.2.4",
 ]
 # Dipendenze pesanti: aggiungetele quando servono, es.
 #   uv add faster-whisper          (Membro 2)

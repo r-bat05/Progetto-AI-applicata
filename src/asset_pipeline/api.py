@@ -1,10 +1,17 @@
-"""MEMBRO 3 - STUB. Sostituire con CLIP fine-tuned + fallback TripoSR."""
-from pathlib import Path
-from ..contracts import AssetResult
+"""Modulo 3 (Asset pipeline) - STUB: restituisce sempre il cubo di prova.
 
-MOCKS = Path(__file__).resolve().parents[2] / "mocks"
+Dal passo 11 questo file fara' solo orchestrazione:
+cache -> ricerca CLIP -> Poly Haven oppure TripoSR.
+"""
+from src.asset_pipeline import config
+from src.contracts import AssetResult
 
 
 def resolve_asset(description: str) -> AssetResult:
-    return AssetResult(mesh_path=str(MOCKS / "dummy_asset.glb"), source="polyhaven_clip",
-                       similarity_score=1.0, metadata={"stub": True})
+    """description: descrizione dell'oggetto, in inglese."""
+    return AssetResult(
+        mesh_path=config.MOCK_MESH_PATH,
+        source="mock",
+        similarity_score=0.0,
+        metadata={"stub": True, "query": description},
+    )

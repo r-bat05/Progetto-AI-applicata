@@ -25,10 +25,10 @@ progetto-c4/
     ├── contracts.py        # [BLOCCATO] Schemi Pydantic condivisi
     ├── interfaces.py       # [BLOCCATO] Firme funzioni dei 4 moduli
     ├── llm_client.py       # [BLOCCATO] Client OpenAI-compatibile condiviso
-    ├── blender_engine/     # Solo Membro 1
-    ├── voice_agent/        # Solo Membro 2
-    ├── asset_pipeline/     # Solo Membro 3
-    └── eval_web/           # Solo Membro 4
+    ├── blender_engine/     # Modulo 1 (A)
+    ├── voice_agent/        # Modulo 2 (B)
+    ├── asset_pipeline/     # Modulo 3 (C)
+    └── eval_web/           # Modulo 4 (D)
 ```
 
 I file marcati **[BLOCCATO]** si modificano solo previo accordo rapido su WhatsApp/Discord del gruppo.
