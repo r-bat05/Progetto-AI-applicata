@@ -2,6 +2,9 @@
 Ogni membro puo' scrivere quello che vuole nella propria cartella,
 purche' esponga ESATTAMENTE queste funzioni (nel file api.py del modulo).
 """
+
+# api.py espone funzioni semplici con questi nomi e parametri, senza self
+
 from pathlib import Path
 from typing import Callable, Optional, Protocol, Union
 from .contracts import (AssetResult, SceneActionPlan, SceneGraph, VLMFeedback)
