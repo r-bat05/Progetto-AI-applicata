@@ -2,8 +2,8 @@
   "scene_id": "demo_study",
   "lighting_preset": "morning_sun",
   "camera_position": [
-    3.0,
-    -3.0,
+    0.0,
+    -4.0,
     2.0
   ],
   "camera_target": [
@@ -12,6 +12,7 @@
     0.8
   ],
   "camera_focal_mm": 35.0,
+  "flythrough_keyframes": [],
   "objects": [
     {
       "id": "desk_01",
@@ -20,20 +21,21 @@
       "position": [
         0.0,
         0.0,
-        0.5
+        0.0
       ],
       "rotation_deg": [
         0.0,
         0.0,
         0.0
       ],
-      "scale": 1.0,
+      "scale": 2.5,
+      "material_preset": null,
       "bbox_size": [
-        1.0,
-        1.0,
-        1.0
+        0.75,
+        0.75,
+        0.75
       ],
-      "spatial_relation": null
+      "spatial_relations": []
     },
     {
       "id": "lamp_01",
@@ -42,23 +44,27 @@
       "position": [
         0.2,
         0.0,
-        1.15
+        0.75
       ],
       "rotation_deg": [
         0.0,
         0.0,
         0.0
       ],
-      "scale": 0.3,
+      "scale": 1.0,
+      "material_preset": null,
       "bbox_size": [
         0.3,
         0.3,
         0.3
       ],
-      "spatial_relation": {
-        "relation": "on_top_of",
-        "target_id": "desk_01"
-      }
+      "spatial_relations": [
+        {
+          "relation": "on_top_of",
+          "target_id": "desk_01",
+          "offset_m": 0.05
+        }
+      ]
     }
   ]
 }
