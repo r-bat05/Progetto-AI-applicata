@@ -1,0 +1,272 @@
+# Modulo 3 (C): retrieval con CLIP e generazione con TripoSR
+
+Guida operativa per scrivere il codice in `src/asset_pipeline/`.
+
+## 0. Obiettivo e regole
+
+Il modulo riceve una descrizione **in inglese** e restituisce un `.glb` pronto per Blender.
+
+```python
+# src/asset_pipeline/api.py  (funzione semplice, senza self)
+from src.contracts import AssetResult
+
+def resolve_asset(description: str) -> AssetResult: ...
+```
+
+Flusso:
+
+```
+descrizione -> cache? -> ricerca CLIP -> score >= soglia? -> Poly Haven -> .glb
+                                             | no
+                                             v
+                                   immagine -> TripoSR -> .glb
+        (se qualcosa fallisce -> cubo mock, senza eccezioni)
+```
+
+Regole da `contracts.py`:
+
+| Campo | Regola |
+|---|---|
+| `mesh_path` | relativo alla radice del repository, con `/` |
+| `source` | `polyhaven_clip`, `triposr` oppure `mock` |
+| `similarity_score` | miglior score nel catalogo, anche se usi TripoSR (`0.0` per il mock) |
+| `.glb` | metri, Y-up nel file, fronte verso +Z, origine al centro della base |
+
+Non modificare `contracts.py`, `interfaces.py` o le cartelle degli altri.
+
+## 1. Struttura
+
+```
+src/asset_pipeline/
+├── __init__.py
+├── api.py          # resolve_asset(): solo orchestrazione
+├── config.py       # percorsi, modello, soglia, device
+├── download.py     # catalogo, miniature, modelli
+├── dataset.py      # testi, split, Dataset PyTorch
+├── train.py        # fine-tuning
+├── evaluate.py     # Recall@K, metriche, soglia
+├── retrieve.py     # indice di embedding e ricerca
+├── convert.py      # export e normalizzazione .glb
+├── generate.py     # testo -> immagine -> TripoSR
+└── cache.py
+data/asset_pipeline/    # catalogo, miniature, pesi, indice (non su Git)
+assets_cache/           # .glb pronti (non su Git)
+```
+
+## 2. Passi
+
+### Passo 1: setup (giorno 1)
+
+- [ ] `uv add torch open_clip_torch pillow numpy requests trimesh` (avvisa il gruppo: `pyproject.toml` è condiviso).
+- [ ] Aggiungi `data/` e `assets_cache/` a `.gitignore`.
+- [ ] In `config.py` scegli il device: `cuda`, altrimenti `mps`, altrimenti `cpu`.
+- [ ] Crea `mocks/dummy_asset.glb`, se non c'è già:
+
+```python
+import trimesh
+box = trimesh.creation.box(extents=(0.3, 0.3, 0.3))
+box.apply_translation((0, 0.15, 0))   # base a Y=0
+box.export("mocks/dummy_asset.glb")
+```
+
+### Passo 2: stub di `resolve_asset` (giorno 1)
+
+Serve subito agli altri per integrare.
+
+```python
+def resolve_asset(description: str) -> AssetResult:
+    return AssetResult(mesh_path="mocks/dummy_asset.glb",
+                       source="mock", similarity_score=0.0)
+```
+
+- [ ] Fai il commit: il `main.py` del gruppo può già chiamarlo.
+
+### Passo 3: download del catalogo (`download.py`)
+
+- [ ] `GET https://api.polyhaven.com/assets?type=models` con un `User-Agent` tuo (es. `ProgettoC4/0.1`).
+- [ ] Salva la risposta in `catalog.json`, così l'esperimento è riproducibile.
+- [ ] Per ogni asset salva `name`, `description`, `tags`, `category`, `dimensions`, `thumbnail_url`.
+- [ ] Scarica le miniature e convertile in RGB (se trasparenti, su sfondo bianco).
+- [ ] Salta i file già scaricati, usa timeout e qualche tentativo ripetuto.
+- [ ] Cita Poly Haven nel README.
+
+**Fatto quando:** hai circa 520 modelli, ognuno con miniatura e testo. Controlla a mano una risposta: l'unità di `dimensions` dovrebbe essere il millimetro.
+
+### Passo 4: dataset e split (`dataset.py`)
+
+- [ ] Crea più testi per asset: nome; nome + tag; descrizione; "a 3D model of a {name}".
+- [ ] Togli dalle descrizioni le parole ripetitive ("Free", "8K", "model of"): non aiutano a distinguere.
+- [ ] Split 70/15/15 con seed fisso, salvato in `splits.json`.
+- [ ] Tieni le varianti (`chair_01`, `chair_02`) nello **stesso** split, per evitare leakage.
+- [ ] A ogni epoca scegli a caso uno dei testi dell'asset.
+
+### Passo 5: query di valutazione (prima del training)
+
+- [ ] Scrivi 50-100 query a mano in `eval_queries.json`, senza copiare i nomi.
+
+```json
+{"query": "small round wooden side table", "relevant_ids": ["..."]}
+```
+
+- [ ] Ammetti più risposte corrette per query.
+- [ ] Prepara anche 30-40 oggetti **assenti** dal catalogo (servono per la soglia).
+- [ ] Dividi queste query in due gruppi: validazione (per le scelte) e test (solo per i numeri finali).
+
+### Passo 6: baseline zero-shot (`retrieve.py`, `evaluate.py`)
+
+```python
+import open_clip, torch
+model, _, preprocess = open_clip.create_model_and_transforms(
+    "ViT-B-32", pretrained="laion2b_s34b_b79k")
+tokenizer = open_clip.get_tokenizer("ViT-B-32")
+model.eval()
+
+with torch.no_grad():
+    img = model.encode_image(batch_images)
+    img = img / img.norm(dim=-1, keepdim=True)
+    txt = model.encode_text(tokenizer([query]))
+    txt = txt / txt.norm(dim=-1, keepdim=True)
+scores = (txt @ img.T).squeeze(0)
+```
+
+- [ ] Salva `index.pt`: ID, embedding delle miniature, nome del modello.
+- [ ] Calcola Recall@1 e Recall@5 sugli asset di test e sulle query a mano.
+- [ ] Per Recall@K conta un successo se **almeno uno** dei `relevant_ids` è nei primi K.
+
+**Fatto quando:** i numeri della baseline sono salvati su file.
+
+### Passo 7: fine-tuning (`train.py`)
+
+- [ ] Congela tutto, poi sblocca `model.visual.proj`, `model.text_projection` e `model.logit_scale`.
+- [ ] Usa la InfoNCE simmetrica:
+
+```python
+logits = model.logit_scale.exp() * img @ txt.T   # img, txt normalizzati
+labels = torch.arange(len(img), device=logits.device)
+loss = (F.cross_entropy(logits, labels) + F.cross_entropy(logits.T, labels)) / 2
+```
+
+- [ ] Punto di partenza: AdamW, learning rate `1e-5`, batch 32-64, 10-20 epoche. Sono valori da regolare in validazione.
+- [ ] Salva un checkpoint a ogni epoca (su Drive se usi Colab).
+- [ ] Tieni il modello con il miglior Recall@5 di validazione.
+- [ ] Registra le curve di loss (train e validazione).
+- [ ] Facoltativo: prova a sbloccare anche l'ultimo blocco dei due encoder e confronta.
+- [ ] **Ricrea `index.pt`** con i nuovi pesi.
+
+Se non migliora, riporta il risultato e analizza gli errori: è un esito valido.
+
+### Passo 8: soglia di confidenza (`evaluate.py`)
+
+- [ ] Con il modello finale calcola lo score top-1 per query presenti e assenti (gruppo di validazione).
+- [ ] Scegli la soglia che separa meglio i due gruppi, per esempio massimizzando la balanced accuracy.
+- [ ] Salvala in `config.py` e misura l'errore sul gruppo di test.
+
+Le due distribuzioni si sovrapporranno: mostra il grafico nella relazione.
+
+### Passo 9: dal catalogo al `.glb` (`convert.py`)
+
+- [ ] `GET /files/{id}`, scegli glTF a risoluzione `1k`.
+- [ ] Scarica il `.gltf` **e tutti i file elencati in `include`**, rispettando i percorsi relativi (rifiuta percorsi assoluti o con `..`).
+- [ ] Carica con `trimesh` ed esporta in `.glb`.
+- [ ] Normalizza il pivot:
+
+```python
+scene = trimesh.load(gltf_path, force="scene")
+(min_x, min_y, min_z), (max_x, _, max_z) = scene.bounds
+scene.apply_translation((-(min_x + max_x) / 2, -min_y, -(min_z + max_z) / 2))
+scene.export(out_path)
+```
+
+- [ ] Apri 5-10 risultati in Blender: scala, orientamento, texture, origine. Se `trimesh` perde i materiali, converti con Blender in background.
+
+### Passo 10: generazione (`generate.py`)
+
+Sviluppa questa parte in un notebook Colab o in un ambiente separato: le dipendenze di TripoSR possono entrare in conflitto con le altre.
+
+- [ ] Testo -> immagine (es. SD-Turbo): `a single {description}, full object, centered, three-quarter view, plain white background`.
+- [ ] Rimuovi lo sfondo.
+- [ ] Libera la memoria del generatore di immagini prima di caricare TripoSR (circa 6 GB di VRAM).
+- [ ] Esegui `python run.py immagine.png --output-dir output/` (controlla con `--help` le opzioni per `.glb` e texture).
+- [ ] Correggi l'orientamento (Y-up, fronte +Z), verificandolo in Blender.
+- [ ] **Scala la mesh**: crea una tabella di altezze tipiche in metri (`lamp: 0.45`, `chair: 0.9`, ...), con un valore di default.
+- [ ] Applica la stessa normalizzazione del pivot del passo 9.
+- [ ] Pre-genera gli oggetti mancanti delle 30 scene e copiali in `assets_cache/`.
+
+**Da decidere:** se sul PC della demo non c'è GPU, la generazione dal vivo non è garantita. Prepara la cache in anticipo.
+
+### Passo 11: cache e versione finale di `resolve_asset`
+
+```python
+def resolve_asset(description: str) -> AssetResult:
+    score = 0.0
+    try:
+        key = cache.make_key(description)   # testo normalizzato + versione modello/soglia
+        if hit := cache.get(key):
+            return hit
+        asset_id, score = retrieve.search(description)[0]
+        if score >= config.THRESHOLD:
+            path, source = convert.from_polyhaven(asset_id), "polyhaven_clip"
+        else:
+            path, source = generate.from_text(description), "triposr"
+        result = AssetResult(mesh_path=path.as_posix(), source=source,
+                             similarity_score=float(score),
+                             metadata={"query": description, "nearest_id": asset_id})
+        cache.put(key, result)
+        return result
+    except Exception as exc:
+        logging.exception("resolve_asset fallita")
+        return AssetResult(mesh_path="mocks/dummy_asset.glb", source="mock",
+                           similarity_score=0.0,
+                           metadata={"error": str(exc), "catalog_score": float(score)})
+```
+
+- I percorsi restituiti da `convert` e `generate` devono essere **relativi**.
+- Non salvare mai il mock in cache.
+- Carica modello e indice una sola volta. In esecuzione usa la CPU per CLIP, lasciando la GPU a Ollama e Blender.
+
+### Passo 12: test
+
+- [ ] Script con 30 descrizioni: ogni file esiste, si riapre con `trimesh`, ha la base a Y=0.
+- [ ] Seconda chiamata uguale: arriva dalla cache.
+- [ ] Rete assente o GPU assente: restituisce il mock senza crash.
+- [ ] Misura i tempi di ricerca, download e generazione.
+- [ ] Integra con il Modulo 1 usando una scrivania e una lampada.
+
+### Passo 13: risultati per il Membro 4 e consegna
+
+- [ ] Esporta `metrics.json` (concorda il formato):
+
+```json
+{
+  "baseline":  {"recall@1": null, "recall@5": null},
+  "finetuned": {"recall@1": null, "recall@5": null},
+  "loss_curve": [{"epoch": 1, "train": null, "val": null}],
+  "threshold": null,
+  "examples": [{"query": "", "baseline_top1": "", "finetuned_top1": ""}]
+}
+```
+
+- [ ] Scrivi nel README i comandi `uv run` per download, training e valutazione, e come ottenere i pesi.
+- [ ] Prepara la tua parte della relazione: dati, split, parametri, risultati, errori, limiti.
+
+## 3. Calendario
+
+| Giorni | Passi | Traguardo |
+|---|---|---|
+| 1-2 | 1, 2 | stub utilizzabile dal gruppo |
+| 3-7 | 3-6, 9 | baseline e primi `.glb` reali |
+| 8-14 | 7, 8, 10, 11 | pipeline completa |
+| 15-21 | 12, correzioni | supporto al benchmark |
+| 22-28 | 13 | consegna e orale |
+
+## 4. Domande per l'orale
+
+- Come funziona CLIP e cosa fa la loss InfoNCE?
+- Perché congelare quasi tutto il modello?
+- Come hai evitato il leakage tra train e test?
+- Come hai scelto la soglia, e quando sbaglia?
+- Cosa fa TripoSR e quali sono i suoi limiti (per esempio sul lato non visibile)?
+
+## 5. Come lavorare con Codex
+
+Chiedi **un file alla volta**, allegando `contracts.py` e il passo corrispondente. Esegui e capisci il codice prima di passare al successivo. I frammenti di questa guida sono una traccia non ancora testata.
