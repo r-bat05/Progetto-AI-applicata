@@ -20,3 +20,6 @@ uv run python -m src.asset_pipeline.download
 REM passo 4: creazione dataset.py + criteri di splittaggio
 uv run python -m src.asset_pipeline.dataset
 uv run python -c "import open_clip; from src.asset_pipeline.dataset import *; c=load_catalog(); _,_,p=open_clip.create_model_and_transforms('ViT-B-32'); d=AssetDataset(c, load_splits(c)['train'], p, random_text=True); x,t=d[0]; print(len(d), x.shape, t)"
+
+REM passo 5: controllo delle query di valutazione
+uv run python -m src.asset_pipeline.evaluate --review

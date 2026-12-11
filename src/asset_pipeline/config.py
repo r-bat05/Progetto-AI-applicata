@@ -18,6 +18,11 @@ SPLIT_SEED = 42 #split random
 VAL_FRACTION = 0.15 #15% dei dati come eval durante il training
 TEST_FRACTION = 0.15 #15% dei dati come testing a fine addestramento
 
+# Query di valutazione scritte a mano
+EVAL_QUERIES_PATH = Path(__file__).resolve().parent / "eval_queries.json"
+EVAL_REVIEW_PATH = DATA_DIR / "eval_review.html"   # pagina per il controllo a occhio
+EVAL_CATALOG_FINGERPRINT = "4364a7a1a857eb52"      # catalogo (522 modelli) usato per le query
+
 # API di Poly Haven: richiede uno User-Agent che identifichi il progetto
 POLYHAVEN_API_URL = "https://api.polyhaven.com"
 USER_AGENT = "ProgettoC4/0.1 (+https://github.com/r-bat05/Progetto-AI-applicata)"
