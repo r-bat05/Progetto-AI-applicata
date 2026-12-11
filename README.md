@@ -2,7 +2,7 @@
 
 Assistente vocale per Blender: si descrive una scena a voce, poi la si modifica ("sposta la lampada a sinistra"). Un LLM aggiorna un grafo di scena, gli asset arrivano da Poly Haven (CLIP) o da TripoSR, e un VLM controlla il render e fa correggere gli errori.
 
-## Setup (uguale per tutti)
+## Setup comune
 
 ```bash
 uv sync
@@ -22,16 +22,15 @@ progetto-c4/
 ├── mocks/                  # Dati finti condivisi
 ├── runs/                   # Log delle esecuzioni (JSON)
 └── src/
-    ├── contracts.py        # [BLOCCATO] Schemi Pydantic condivisi
-    ├── interfaces.py       # [BLOCCATO] Firme funzioni dei 4 moduli
-    ├── llm_client.py       # [BLOCCATO] Client OpenAI-compatibile condiviso
+    ├── contracts.py        # [COMUNE] Schemi Pydantic condivisi
+    ├── interfaces.py       # [COMUNE] Firme funzioni dei 4 moduli
+    ├── llm_client.py       # [COMUNE] Client OpenAI-compatibile condiviso
     ├── blender_engine/     # Modulo 1 (A)
     ├── voice_agent/        # Modulo 2 (B)
     ├── asset_pipeline/     # Modulo 3 (C)
     └── eval_web/           # Modulo 4 (D)
 ```
 
-I file marcati **[BLOCCATO]** si modificano solo previo accordo rapido su WhatsApp/Discord del gruppo.
 
 ## Regole
 
@@ -69,3 +68,12 @@ Dati finti ma validi, per testare il proprio codice dal Giorno 1 senza aspettare
 - `src/interfaces.py`: le firme ufficiali delle funzioni di ogni modulo.
 - `src/llm_client.py`: client OpenAI-compatibile (Ollama o free tier cloud, si cambia da `.env`).
 - `main.py`: orchestratore che collega i 4 moduli; si sostituiscono gli stub uno alla volta.
+
+
+## Asset 3D
+
+Modelli di [Poly Haven](https://polyhaven.com) (CC0). Powered by Poly Haven.
+
+```bash
+uv run python -m src.asset_pipeline.download   # catalogo e miniature (Modulo 3)
+```

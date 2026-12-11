@@ -12,3 +12,7 @@ uv run python mocks/_generate.py
 
 REM Test di funzionamento delle librerie
 uv run python -c "import torch, open_clip, PIL, numpy, requests, trimesh; print('ok')"
+
+REM passo 3: scaricamento dataset da polyhaven
+uv sync
+uv run python -m src.asset_pipeline.download

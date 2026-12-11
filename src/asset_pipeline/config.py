@@ -9,6 +9,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_ROOT / "data" / "asset_pipeline"   # catalogo, miniature, pesi, indice
 CACHE_DIR = REPO_ROOT / "assets_cache"             # .glb pronti
 
+CATALOG_PATH = DATA_DIR / "catalog.json" #file del catalogo da cui prende il dataset di training
+THUMBNAILS_DIR = DATA_DIR / "thumbnails"
+
+# API di Poly Haven: richiede uno User-Agent che identifichi il progetto
+POLYHAVEN_API_URL = "https://api.polyhaven.com"
+USER_AGENT = "ProgettoC4/0.1 (+https://github.com/r-bat05/Progetto-AI-applicata)"
+HTTP_TIMEOUT_S = 30
+HTTP_ATTEMPTS = 5
+
 # mesh_path del cubo di prova: relativo alla radice, con "/" (vedi contracts.py)
 MOCK_MESH_PATH = "mocks/dummy_asset.glb"
 
