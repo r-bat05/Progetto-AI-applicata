@@ -16,3 +16,7 @@ uv run python -c "import torch, open_clip, PIL, numpy, requests, trimesh; print(
 REM passo 3: scaricamento dataset da polyhaven
 uv sync
 uv run python -m src.asset_pipeline.download
+
+REM passo 4: creazione dataset.py + criteri di splittaggio
+uv run python -m src.asset_pipeline.dataset
+uv run python -c "import open_clip; from src.asset_pipeline.dataset import *; c=load_catalog(); _,_,p=open_clip.create_model_and_transforms('ViT-B-32'); d=AssetDataset(c, load_splits(c)['train'], p, random_text=True); x,t=d[0]; print(len(d), x.shape, t)"

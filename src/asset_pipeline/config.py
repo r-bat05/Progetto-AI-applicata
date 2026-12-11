@@ -12,6 +12,12 @@ CACHE_DIR = REPO_ROOT / "assets_cache"             # .glb pronti
 CATALOG_PATH = DATA_DIR / "catalog.json" #file del catalogo da cui prende il dataset di training
 THUMBNAILS_DIR = DATA_DIR / "thumbnails"
 
+# Split del dataset (passo 4): 70% va in train
+SPLITS_PATH = DATA_DIR / "splits.json" #file che contiene il dataset splittato 
+SPLIT_SEED = 42 #split random
+VAL_FRACTION = 0.15 #15% dei dati come eval durante il training
+TEST_FRACTION = 0.15 #15% dei dati come testing a fine addestramento
+
 # API di Poly Haven: richiede uno User-Agent che identifichi il progetto
 POLYHAVEN_API_URL = "https://api.polyhaven.com"
 USER_AGENT = "ProgettoC4/0.1 (+https://github.com/r-bat05/Progetto-AI-applicata)"
