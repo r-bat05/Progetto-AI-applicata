@@ -135,6 +135,14 @@ scores = (txt @ img.T).squeeze(0)
 
 **Fatto quando:** i numeri della baseline sono salvati su file.
 
+Il modello è CLIP ViT-B/32, con i pesi `laion2b_s34b_b79k`, caricato tramite la libreria `open_clip` (`config.CLIP_MODEL_NAME` e `config.CLIP_PRETRAINED`).
+
+**Architettura**: CLIP ha due encoder, uno per le immagini (un Vision Transformer, ViT-B/32) e uno per il testo (un Transformer). Hanno addestramento contrastivo, quindi mettono immagini e testi nello stesso spazio di embedding.
+**Origine dei pesi**: CLIP è stato introdotto da OpenAI. I pesi `laion2b_s34b_b79k` sono una versione open-source (OpenCLIP) addestrata dal progetto LAION su circa 2 miliardi di coppie immagine-testo.
+**Cosa fa nel passo 6**: non "descrive" né "riconosce" le immagini. Ogni miniatura e ogni testo diventano un vettore normalizzato, e lo score è la similarità coseno tra il vettore del testo e quello della miniatura. Il Recall@K conta quante query hanno un asset corretto tra i primi K risultati.
+
+Non è Claude né un modello di Ollama: è un modello separato, che gira in locale sulla CPU (`INFERENCE_DEVICE = "cpu"`).
+
 ### Passo 7: fine-tuning (`train.py`)
 
 - [ ] Congela tutto, poi sblocca `model.visual.proj`, `model.text_projection` e `model.logit_scale`.
