@@ -174,9 +174,11 @@ L'epoca migliore è scelta solo sulla validazione, con la media del Recall@5 tra
 | val | assets | 78 | 71,8 / 92,3 | 73,1 / 96,2 |
 | val | groups | 78 | 75,6 / 93,6 | 76,9 / 97,4 |
 | val | queries | 50 | 78,0 / 92,0 | 78,0 / 92,0 |
-| test | assets | 78 | … / … | 61,5 / 85,9 |
-| test | groups | 78 | … / … | 70,5 / 89,7 |
-| test | queries | 50 | … / … | 84,0 / 90,0 |
+| test | assets | 78 | 56,4 / 85,9 | 61,5 / 85,9 |
+| test | groups | 78 | 60,3 / 89,7 | 70,5 / 89,7 |
+| test | queries | 50 | 78,0 / 90,0 | 84,0 / 90,0 |
+
+Sul test il Recall@1 migliora (assets +5,1, groups +10,3, queries +6,0 punti), mentre il Recall@5 resta invariato.
 
 **Limiti:** in validazione il guadagno è piccolo (3 asset in più nel Recall@5 dei gruppi) e nullo sulle query scritte a mano. Non sono stati provati altri learning rate né lo sblocco dell'ultimo blocco (`--last-block`). Le query cercano in tutto il catalogo, quindi alcune risposte corrette sono asset visti in training.
 
