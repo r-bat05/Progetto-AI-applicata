@@ -20,6 +20,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import torch
 
@@ -229,25 +230,28 @@ def evaluate_model(model: torch.nn.Module, preprocess: Callable, tokenizer: Call
     return metrics, details
 
 
-def run_baseline(catalog: dict[str, dict]) -> dict:
-    """Valuta CLIP zero-shot e salva numeri e classifiche in BASELINE_METRICS_PATH."""
+def run_evaluation(catalog: dict[str, dict], weights: Path | None,
+                   out_path: Path) -> dict:
+    """Valuta CLIP (weights=None: zero-shot) e salva numeri e classifiche."""
     device = config.get_device()
-    print(f"\nBaseline zero-shot (device: {device})...")
-    model, preprocess, tokenizer = load_clip(device)
+    label = "zero-shot" if weights is None else weights.name
+    print(f"\nValutazione {label} (device: {device})...")
+    model, preprocess, tokenizer = load_clip(device, weights)
     metrics, details = evaluate_model(model, preprocess, tokenizer, device, catalog)
 
     report = {
         "model_name": config.CLIP_MODEL_NAME,
         "pretrained": config.CLIP_PRETRAINED,
+        "weights": None if weights is None else str(weights),
         "catalog_fingerprint": catalog_fingerprint(catalog),
         "gallery_size": len(catalog),
         "split_seed": config.SPLIT_SEED,
         "metrics": metrics,
         "details": details,
     }
-    config.BASELINE_METRICS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    config.BASELINE_METRICS_PATH.write_text(
-        json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False),
+                        encoding="utf-8")
     return metrics
 
 
@@ -312,6 +316,9 @@ def main() -> int:
                         help="crea la pagina HTML con le miniature per il controllo a occhio")
     parser.add_argument("--baseline", action="store_true",
                         help="calcola e salva Recall@K di CLIP zero-shot")
+    parser.add_argument("--finetuned", nargs="?", type=Path, const=config.WEIGHTS_PATH,
+                    help="calcola e salva Recall@K dei pesi fine-tuned "
+                            "(default: quelli attivi)")
     args = parser.parse_args()
 
     catalog = load_catalog()
@@ -349,8 +356,16 @@ def main() -> int:
         print(f"\nPagina di controllo: {config.EVAL_REVIEW_PATH}")
 
     if args.baseline:
-        print(format_metrics(run_baseline(catalog)))
+        print(format_metrics(run_evaluation(catalog, None, config.BASELINE_METRICS_PATH)))
         print(f"\nBaseline salvata in {config.BASELINE_METRICS_PATH}")
+
+    if args.finetuned:
+        if not args.finetuned.exists():
+            print(f"\nPesi mancanti: {args.finetuned} (esegui src.asset_pipeline.train)")
+            return 1
+        print(format_metrics(run_evaluation(catalog, args.finetuned,
+                                            config.FINETUNED_METRICS_PATH)))
+        print(f"\nMetriche salvate in {config.FINETUNED_METRICS_PATH}")
     return 0
 
 

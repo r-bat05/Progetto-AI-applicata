@@ -1,4 +1,7 @@
-"""Modulo 3 - Passo 6: indice di embedding CLIP e ricerca (baseline zero-shot).
+"""Modulo 3 - Passi 6 e 7: indice di embedding CLIP e ricerca.
+
+Se esiste config.WEIGHTS_PATH (passo 7) usa i pesi fine-tuned, altrimenti
+quelli zero-shot.
 
 Uso (dalla radice del repository, dopo il download del passo 3):
     uv run python -m src.asset_pipeline.retrieve                  # crea l'indice se serve
@@ -6,6 +9,7 @@ Uso (dalla radice del repository, dopo il download del passo 3):
     uv run python -m src.asset_pipeline.retrieve "wooden chair"   # cerca nel catalogo
 """
 import argparse
+import hashlib
 import sys
 from collections.abc import Callable, Sequence
 from functools import lru_cache
@@ -19,20 +23,46 @@ from PIL import Image
 from src.asset_pipeline import config
 from src.asset_pipeline.download import load_catalog, thumbnail_path
 
-# Pesi usati per indicizzare e cercare. Al passo 7, quando load_clip carichera'
-# i pesi addestrati, diventera' "finetuned"
-WEIGHTS_TAG = "zeroshot"
-
 # --- Modello ed embedding ---------------------------------------------------
 
-def load_clip(device: str) -> tuple[torch.nn.Module, Callable, Callable]:
-    """(modello, preprocess, tokenizer) con i pesi pre-addestrati (zero-shot).
+def active_weights() -> Path | None:
+    """Pesi fine-tuned attivi, None se si usa il modello zero-shot."""
+    return config.WEIGHTS_PATH if config.WEIGHTS_PATH.exists() else None
+
+
+def weights_tag() -> str:
+    """Identifica i pesi attivi: cambia a ogni nuovo fine-tuning.
+
+    Salvato in index.pt, impedisce di usare embedding calcolati con altri pesi.
+    """
+    path = active_weights()
+    if path is None:
+        return "zeroshot"
+    return "finetuned-" + hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+def load_weights(model: torch.nn.Module, path: Path) -> None:
+    """Sovrascrive nel modello i soli parametri addestrati al passo 7."""
+    data = torch.load(path, map_location="cpu", weights_only=True)
+    if (data["model_name"], data["pretrained"]) != (config.CLIP_MODEL_NAME,
+                                                    config.CLIP_PRETRAINED):
+        raise ValueError(f"{path.name} e' stato addestrato su un altro modello")
+    unexpected = model.load_state_dict(data["state"], strict=False).unexpected_keys
+    if unexpected:
+        raise ValueError(f"{path.name}: parametri sconosciuti {unexpected}")
+
+
+def load_clip(device: str, weights: Path | None = None,
+              ) -> tuple[torch.nn.Module, Callable, Callable]:
+    """(modello, preprocess, tokenizer). Senza weights il modello e' zero-shot.
 
     Il modello e' gia' in modalita' eval e sul device richiesto.
     Il primo avvio scarica i pesi da internet; poi usa la cache locale.
     """
     model, _, preprocess = open_clip.create_model_and_transforms(
         config.CLIP_MODEL_NAME, pretrained=config.CLIP_PRETRAINED)
+    if weights is not None:
+        load_weights(model, weights)
     tokenizer = open_clip.get_tokenizer(config.CLIP_MODEL_NAME)
     return model.to(device).eval(), preprocess, tokenizer
 
@@ -86,10 +116,10 @@ def rank(queries: torch.Tensor, gallery: torch.Tensor, ids: Sequence[str],
 
 def _check_overwrite() -> None:
     """Un indice fine-tuned non va sostituito con uno zero-shot."""
-    if WEIGHTS_TAG == "finetuned" or not config.INDEX_PATH.exists():
+    if active_weights() is not None or not config.INDEX_PATH.exists():
         return
     data = torch.load(config.INDEX_PATH, map_location="cpu", weights_only=True)
-    if data.get("tag") == "finetuned":
+    if str(data.get("tag")).startswith("finetuned"):
         raise FileExistsError(
             f"{config.INDEX_PATH} e' fine-tuned: cancellalo a mano "
             "se vuoi davvero sostituirlo")
@@ -108,14 +138,15 @@ def build_index(catalog: dict[str, dict]) -> int:
 
     device = config.get_device()
     print(f"Indicizzo {len(ids)} miniature (device: {device})...")
-    model, preprocess, _ = load_clip(device)
+    tag = weights_tag()
+    model, preprocess, _ = load_clip(device, active_weights())
     embeddings = encode_images(model, preprocess, paths, device)
 
     config.INDEX_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = config.INDEX_PATH.with_name(config.INDEX_PATH.name + ".tmp")
     torch.save({"model_name": config.CLIP_MODEL_NAME,
                 "pretrained": config.CLIP_PRETRAINED,
-                "tag": WEIGHTS_TAG,
+                "tag": tag,
                 "ids": ids,
                 "embeddings": embeddings}, tmp)
     tmp.replace(config.INDEX_PATH)   # mai un indice a meta' con il nome finale
@@ -133,7 +164,7 @@ def load_index(catalog: dict[str, dict]) -> tuple[list[str], torch.Tensor]:
 
     data = torch.load(config.INDEX_PATH, map_location="cpu", weights_only=True)
     expected = (config.CLIP_MODEL_NAME, config.CLIP_PRETRAINED,
-                WEIGHTS_TAG, sorted(catalog))
+                weights_tag(), sorted(catalog))
     found = (data["model_name"], data["pretrained"], data.get("tag"), data["ids"])
     if found != expected or len(data["embeddings"]) != len(data["ids"]):
         raise ValueError(
@@ -147,7 +178,7 @@ def load_index(catalog: dict[str, dict]) -> tuple[list[str], torch.Tensor]:
 def _runtime() -> tuple[torch.nn.Module, Callable, list[str], torch.Tensor]:
     """Modello e indice, caricati una sola volta (su INFERENCE_DEVICE)."""
     ids, gallery = load_index(load_catalog())   # prima l'indice: fallisce subito
-    model, _, tokenizer = load_clip(config.INFERENCE_DEVICE)
+    model, _, tokenizer = load_clip(config.INFERENCE_DEVICE, active_weights())
     return model, tokenizer, ids, gallery
 
 

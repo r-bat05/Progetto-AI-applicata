@@ -42,6 +42,16 @@ BASELINE_METRICS_PATH = DATA_DIR / "baseline_metrics.json"
 EMBED_BATCH_SIZE = 64                                       # immagini o testi per volta
 RECALL_KS = (1, 5)
 
+# Fine-tuning (passo 7)
+WEIGHTS_PATH = DATA_DIR / "clip_finetuned.pt"   # pesi attivi: se esiste, viene usato
+CHECKPOINTS_DIR = DATA_DIR / "checkpoints"      # una cartella per ogni run
+FINETUNED_METRICS_PATH = DATA_DIR / "finetuned_metrics.json"
+TRAIN_EPOCHS = 20
+TRAIN_BATCH_SIZE = 32
+TRAIN_LR = 1e-5
+TRAIN_WEIGHT_DECAY = 0.01
+TRAIN_SEED = 42
+
 # Score CLIP minimo per usare Poly Haven invece di TripoSR (si calibra al passo 8)
 THRESHOLD: float | None = None
 

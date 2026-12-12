@@ -24,8 +24,13 @@ uv run python -c "import open_clip; from src.asset_pipeline.dataset import *; c=
 REM passo 5: controllo delle query di valutazione
 uv run python -m src.asset_pipeline.evaluate --review
 
-REM passo 6: creazione indice e calcolo metriche di baseline
 REM Passo 6: indice CLIP, ricerca e baseline
 uv run python -m src.asset_pipeline.retrieve --refresh
 uv run python -m src.asset_pipeline.retrieve "wooden chair"
 uv run python -m src.asset_pipeline.evaluate --baseline
+
+REM Passo 7: fine-tuning
+uv run python -m src.asset_pipeline.train
+uv run python -m src.asset_pipeline.train --lr 1e-4
+uv run python -m src.asset_pipeline.train --last-block
+uv run python -m src.asset_pipeline.evaluate --finetuned
