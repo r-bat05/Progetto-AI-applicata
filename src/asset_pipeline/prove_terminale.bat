@@ -29,8 +29,21 @@ uv run python -m src.asset_pipeline.retrieve --refresh
 uv run python -m src.asset_pipeline.retrieve "wooden chair"
 uv run python -m src.asset_pipeline.evaluate --baseline
 
-REM Passo 7: fine-tuning
+REM Passo 7: fine-tuning (training modello CLIP con creazione dei pesi)
+REM OPZIONALE: se non si ha il ctaalogo polyHaven e le miniature, lanciare
+uv run python -m src.asset_pipeline.download
+REM OPZIONALE: se non si ha data/asset_pipeline/baseline_metrics.json, misura il Recall@1/@5 di CLIP senza fine-tuning e lo salva in baseline_metrics.json, come confronto.
+uv run python -m src.asset_pipeline.evaluate --baseline
+REM training (2 e 3 opzionali) + finetuning 
 uv run python -m src.asset_pipeline.train
 uv run python -m src.asset_pipeline.train --lr 1e-4
 uv run python -m src.asset_pipeline.train --last-block
+REM controllo che ci siano le epoche previste
+Get-ChildItem data\asset_pipeline\checkpoints -Directory | ForEach-Object {
+  $log = Get-Content (Join-Path $_.FullName "train_log.json") -Raw | ConvertFrom-Json
+  "$($_.Name): $($log.history.Count) voci"
+}
+REM finetuning (no training, solo testing)
 uv run python -m src.asset_pipeline.evaluate --finetuned
+REM ricerca: cercando "sedia di legno" deve dare le miniature delle sedie
+uv run python -m src.asset_pipeline.retrieve "wooden chair"

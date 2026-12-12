@@ -163,6 +163,32 @@ loss = (F.cross_entropy(logits, labels) + F.cross_entropy(logits.T, labels)) / 2
 
 Se non migliora, riporta il risultato e analizza gli errori: è un esito valido.
 
+**Cosa è stato fatto nel passo 7**
+
+Si parte da CLIP ViT-B/32 zero-shot (`laion2b_s34b_b79k`) e si addestrano solo `visual.proj`, `text_projection` e `logit_scale` (655.361 parametri), sui 366 asset di train. La loss è la InfoNCE simmetrica; le varianti dello stesso oggetto presenti nel batch non vengono usate come negativi l'una dell'altra. Parametri: AdamW, learning rate `1e-5`, weight decay 0,01 (solo sulle matrici), batch 32, 20 epoche, seed 42, su CPU. A ogni epoca ogni asset usa uno dei suoi testi, scelto a caso.
+
+L'epoca migliore è scelta solo sulla validazione, con la media del Recall@5 tra le query scritte a mano e i gruppi di varianti: vince l'**epoca 8**. La loss di validazione scende da 0,193 a 0,141 in 20 epoche, ma dopo l'epoca 8 il Recall@5 sulle query cala da 92% a 88%. I nuovi pesi sono salvati in `clip_finetuned.pt` e `index.pt` è stato ricreato su 522 asset.
+
+| Split | Testi | n | Baseline R@1 / R@5 | Fine-tuned R@1 / R@5 |
+|---|---|---|---|---|
+| val | assets | 78 | 71,8 / 92,3 | 73,1 / 96,2 |
+| val | groups | 78 | 75,6 / 93,6 | 76,9 / 97,4 |
+| val | queries | 50 | 78,0 / 92,0 | 78,0 / 92,0 |
+| test | assets | 78 | … / … | 61,5 / 85,9 |
+| test | groups | 78 | … / … | 70,5 / 89,7 |
+| test | queries | 50 | … / … | 84,0 / 90,0 |
+
+**Limiti:** in validazione il guadagno è piccolo (3 asset in più nel Recall@5 dei gruppi) e nullo sulle query scritte a mano. Non sono stati provati altri learning rate né lo sblocco dell'ultimo blocco (`--last-block`). Le query cercano in tutto il catalogo, quindi alcune risposte corrette sono asset visti in training.
+
+**File:** `train.py` (nuovo); aggiornati `retrieve.py` (caricamento dei pesi fine-tuned), `evaluate.py` (`--finetuned`) e `config.py`. 
+
+#### File non su github, per non rifare il training
+clip_finetuned.pt e catalog.json $\rightarrow$ da mettere in data\asset_pipeline\
+
+Ancora meglio allegare cartella data/asset_pipeline
+
+
+
 ### Passo 8: soglia di confidenza (`evaluate.py`)
 
 - [ ] Con il modello finale calcola lo score top-1 per query presenti e assenti (gruppo di validazione).
