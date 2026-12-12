@@ -1,12 +1,14 @@
-"""Modulo 3 - Passo 5: query di valutazione scritte a mano.
+"""Modulo 3 - Passi 5 e 6: query di valutazione e Recall@K.
 
-Questo file raccoglie la parte di valutazione del modulo. Il passo 6 aggiungera'
-Recall@K e il passo 8 la soglia di confidenza; qui c'e' solo il caricamento
-e il controllo di eval_queries.json.
+Il passo 8 aggiungera' qui la soglia di confidenza.
 
 Uso (dalla radice del repository, dopo il download del passo 3):
-    uv run python -m src.asset_pipeline.evaluate            # controlla il file
-    uv run python -m src.asset_pipeline.evaluate --review   # + pagina HTML con le miniature
+    uv run python -m src.asset_pipeline.evaluate             # controlla il file di query
+    uv run python -m src.asset_pipeline.evaluate --review    # + pagina HTML con le miniature
+    uv run python -m src.asset_pipeline.evaluate --baseline  # + Recall@K di CLIP zero-shot
+
+Recall@K: quota di testi per cui almeno un asset corretto e' tra i primi K.
+La ricerca avviene sempre in tutto il catalogo, come in resolve_asset.
 """
 import argparse
 import hashlib
@@ -16,11 +18,15 @@ import os
 import re
 import sys
 from collections import Counter
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+import torch
+
 from src.asset_pipeline import config
-from src.asset_pipeline.dataset import clean_name
+from src.asset_pipeline.dataset import (build_texts, clean_name, group_assets, group_key, load_splits)
 from src.asset_pipeline.download import load_catalog, thumbnail_path
+from src.asset_pipeline.retrieve import encode_images, encode_texts, load_clip, rank
 
 EVAL_SPLITS = ("val", "test")   # val: per le scelte; test: solo per i numeri finali
 ABSENT_SCENARIO = "absent"      # query su oggetti che il catalogo non contiene
@@ -145,6 +151,118 @@ def load_eval_queries(catalog: dict[str, dict],
     return [q for q in queries if split is None or q.split == split]
 
 
+# --- Recall@K ---------------------------------------------------------------
+
+# Un caso di prova: (testo cercato, ID considerati corretti)
+Case = tuple[str, tuple[str, ...]]
+
+EVAL_SOURCES = ("assets", "groups", "queries") # tipi di testo da valutare: asset, gruppi di asset, query scritte a mano
+
+
+def recall_at_k(rankings: Sequence[Sequence[str]],
+                relevant: Sequence[Sequence[str]], k: int) -> float:
+    """Quota di ricerche con almeno un ID corretto nei primi k."""
+    if not rankings or len(rankings) != len(relevant):
+        raise ValueError("servono una classifica e una lista di ID per ogni caso")
+    hits = sum(not set(ranking[:k]).isdisjoint(wanted)
+               for ranking, wanted in zip(rankings, relevant))
+    return hits / len(rankings)
+
+
+def build_cases(catalog: dict[str, dict], asset_ids: list[str],
+                queries: list[EvalQuery]) -> dict[str, list[Case]]:
+    """Casi di uno split.
+
+    assets: il testo di ogni asset deve ritrovare la sua miniatura.
+    groups: stessi testi, ma vale anche una variante (Barrel_01, Barrel_02...).
+    queries: le query scritte a mano, senza quelle assenti.
+    """
+    groups = group_assets(catalog)
+    texts = [(build_texts(catalog[i])[0], i) for i in asset_ids]
+    return {
+        "assets": [(text, (i,)) for text, i in texts],
+        "groups": [(text, tuple(groups[group_key(catalog[i]["name"])]))
+                   for text, i in texts],
+        "queries": [(q.query, q.relevant_ids) for q in queries if not q.is_absent],
+    }
+
+
+def evaluate_model(model: torch.nn.Module, preprocess: Callable, tokenizer: Callable,
+                   device: str, catalog: dict[str, dict],
+                   splits: tuple[str, ...] = EVAL_SPLITS) -> tuple[dict, dict]:
+    """(metriche, dettagli) per split e tipo di testo. Il modello deve essere in eval.
+
+    Gli embedding delle miniature si calcolano qui, con il modello ricevuto:
+    index.pt non viene letto ne' modificato, quindi i numeri sono sempre coerenti
+    con i pesi valutati. Il passo 7 riusa questa funzione con splits=("val",).
+    """
+    asset_splits = load_splits(catalog)
+    ids = sorted(catalog)
+    gallery = encode_images(model, preprocess, [thumbnail_path(i) for i in ids], device)
+
+    metrics: dict = {}
+    details: dict = {}
+    for split in splits:
+        queries = load_eval_queries(catalog, split)
+        cases = build_cases(catalog, asset_splits[split], queries)
+        metrics[split], details[split] = {}, {}
+        for source in EVAL_SOURCES:
+            texts = [text for text, _ in cases[source]]
+            relevant = [wanted for _, wanted in cases[source]]
+            results = rank(encode_texts(model, tokenizer, texts, device),
+                           gallery, ids, max(config.RECALL_KS))
+            rankings = [[asset_id for asset_id, _ in result] for result in results]
+            metrics[split][source] = {"n": len(texts)} | {
+                f"recall@{k}": recall_at_k(rankings, relevant, k)
+                for k in config.RECALL_KS}
+            details[split][source] = [
+                {"text": text, "relevant_ids": list(wanted), "top": result}
+                for text, wanted, result in zip(texts, relevant, results)]
+
+        # Query assenti: niente Recall, si salvano gli score per la soglia (passo 8)
+        absent = [q.query for q in queries if q.is_absent]
+        results = rank(encode_texts(model, tokenizer, absent, device),
+                       gallery, ids, max(config.RECALL_KS))
+        details[split]["absent"] = [
+            {"text": text, "relevant_ids": [], "top": result}
+            for text, result in zip(absent, results)]
+    return metrics, details
+
+
+def run_baseline(catalog: dict[str, dict]) -> dict:
+    """Valuta CLIP zero-shot e salva numeri e classifiche in BASELINE_METRICS_PATH."""
+    device = config.get_device()
+    print(f"\nBaseline zero-shot (device: {device})...")
+    model, preprocess, tokenizer = load_clip(device)
+    metrics, details = evaluate_model(model, preprocess, tokenizer, device, catalog)
+
+    report = {
+        "model_name": config.CLIP_MODEL_NAME,
+        "pretrained": config.CLIP_PRETRAINED,
+        "catalog_fingerprint": catalog_fingerprint(catalog),
+        "gallery_size": len(catalog),
+        "split_seed": config.SPLIT_SEED,
+        "metrics": metrics,
+        "details": details,
+    }
+    config.BASELINE_METRICS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    config.BASELINE_METRICS_PATH.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return metrics
+
+
+def format_metrics(metrics: dict) -> str:
+    """Tabella leggibile delle metriche di evaluate_model."""
+    header = f"{'split':<6}{'testi':<10}{'n':>5}" + "".join(
+        f"{f'R@{k}':>8}" for k in config.RECALL_KS)
+    rows = [header]
+    for split, by_source in metrics.items():
+        for source, values in by_source.items():
+            rows.append(f"{split:<6}{source:<10}{values['n']:>5}" + "".join(
+                f"{values[f'recall@{k}']:>8.1%}" for k in config.RECALL_KS))
+    return "\n".join(rows)
+
+
 # --- Controllo visivo ---------------------------------------------------------
 
 _REVIEW_CSS = """
@@ -188,9 +306,12 @@ def build_review_html(queries: list[EvalQuery], catalog: dict[str, dict]) -> str
 # --- Controllo manuale --------------------------------------------------------
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Controlla eval_queries.json.")
+    parser = argparse.ArgumentParser(
+        description="Controlla eval_queries.json e misura il retrieval.")
     parser.add_argument("--review", action="store_true",
                         help="crea la pagina HTML con le miniature per il controllo a occhio")
+    parser.add_argument("--baseline", action="store_true",
+                        help="calcola e salva Recall@K di CLIP zero-shot")
     args = parser.parse_args()
 
     catalog = load_catalog()
@@ -226,6 +347,10 @@ def main() -> int:
         config.EVAL_REVIEW_PATH.write_text(build_review_html(queries, catalog),
                                            encoding="utf-8")
         print(f"\nPagina di controllo: {config.EVAL_REVIEW_PATH}")
+
+    if args.baseline:
+        print(format_metrics(run_baseline(catalog)))
+        print(f"\nBaseline salvata in {config.BASELINE_METRICS_PATH}")
     return 0
 
 

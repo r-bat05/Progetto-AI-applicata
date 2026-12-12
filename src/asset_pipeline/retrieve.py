@@ -1,0 +1,200 @@
+"""Modulo 3 - Passo 6: indice di embedding CLIP e ricerca (baseline zero-shot).
+
+Uso (dalla radice del repository, dopo il download del passo 3):
+    uv run python -m src.asset_pipeline.retrieve                  # crea l'indice se serve
+    uv run python -m src.asset_pipeline.retrieve --refresh        # lo ricrea comunque
+    uv run python -m src.asset_pipeline.retrieve "wooden chair"   # cerca nel catalogo
+"""
+import argparse
+import sys
+from collections.abc import Callable, Sequence
+from functools import lru_cache
+from pathlib import Path
+
+import open_clip
+import torch
+import torch.nn.functional as F
+from PIL import Image
+
+from src.asset_pipeline import config
+from src.asset_pipeline.download import load_catalog, thumbnail_path
+
+# Pesi usati per indicizzare e cercare. Al passo 7, quando load_clip carichera'
+# i pesi addestrati, diventera' "finetuned"
+WEIGHTS_TAG = "zeroshot"
+
+# --- Modello ed embedding ---------------------------------------------------
+
+def load_clip(device: str) -> tuple[torch.nn.Module, Callable, Callable]:
+    """(modello, preprocess, tokenizer) con i pesi pre-addestrati (zero-shot).
+
+    Il modello e' gia' in modalita' eval e sul device richiesto.
+    Il primo avvio scarica i pesi da internet; poi usa la cache locale.
+    """
+    model, _, preprocess = open_clip.create_model_and_transforms(
+        config.CLIP_MODEL_NAME, pretrained=config.CLIP_PRETRAINED)
+    tokenizer = open_clip.get_tokenizer(config.CLIP_MODEL_NAME)
+    return model.to(device).eval(), preprocess, tokenizer
+
+
+@torch.no_grad()
+def encode_images(model: torch.nn.Module, preprocess: Callable,
+                  paths: Sequence[Path], device: str) -> torch.Tensor:
+    """Embedding normalizzati (N x D, float32, su CPU), nell'ordine di paths.
+
+    Il modello deve essere in modalita' eval.
+    """
+    if not paths:
+        raise ValueError("nessuna immagine da codificare")
+    batches = []
+    for start in range(0, len(paths), config.EMBED_BATCH_SIZE):
+        pixels = []
+        for path in paths[start:start + config.EMBED_BATCH_SIZE]:
+            with Image.open(path) as image:
+                pixels.append(preprocess(image.convert("RGB")))
+        features = model.encode_image(torch.stack(pixels).to(device))
+        batches.append(F.normalize(features.float(), dim=-1).cpu())
+    return torch.cat(batches)
+
+
+@torch.no_grad()
+def encode_texts(model: torch.nn.Module, tokenizer: Callable,
+                 texts: Sequence[str], device: str) -> torch.Tensor:
+    """Come encode_images, per i testi. Oltre 77 token il testo viene troncato."""
+    if not texts:
+        raise ValueError("nessun testo da codificare")
+    batches = []
+    for start in range(0, len(texts), config.EMBED_BATCH_SIZE):
+        tokens = tokenizer(list(texts[start:start + config.EMBED_BATCH_SIZE]))
+        features = model.encode_text(tokens.to(device))
+        batches.append(F.normalize(features.float(), dim=-1).cpu())
+    return torch.cat(batches)
+
+
+def rank(queries: torch.Tensor, gallery: torch.Tensor, ids: Sequence[str],
+         k: int) -> list[list[tuple[str, float]]]:
+    """Per ogni query i migliori k (ID, similarita' coseno), dal piu' simile.
+
+    queries e gallery devono essere gia' normalizzati.
+    """
+    top = (queries @ gallery.T).topk(min(k, len(ids)), dim=1)
+    return [[(ids[i], score) for i, score in zip(indices, scores)]
+            for indices, scores in zip(top.indices.tolist(), top.values.tolist())]
+
+
+# --- Indice -----------------------------------------------------------------
+
+def _check_overwrite() -> None:
+    """Un indice fine-tuned non va sostituito con uno zero-shot."""
+    if WEIGHTS_TAG == "finetuned" or not config.INDEX_PATH.exists():
+        return
+    data = torch.load(config.INDEX_PATH, map_location="cpu", weights_only=True)
+    if data.get("tag") == "finetuned":
+        raise FileExistsError(
+            f"{config.INDEX_PATH} e' fine-tuned: cancellalo a mano "
+            "se vuoi davvero sostituirlo")
+
+
+def build_index(catalog: dict[str, dict]) -> int:
+    """Codifica tutte le miniature e salva index.pt. Restituisce quanti asset."""
+    _check_overwrite()   # prima del lavoro lento
+    ids = sorted(catalog)
+    paths = [thumbnail_path(asset_id) for asset_id in ids]
+    missing = [path.name for path in paths if not path.exists()]
+    if missing:
+        raise FileNotFoundError(
+            f"{len(missing)} miniature mancanti (es. {missing[0]}): "
+            "esegui src.asset_pipeline.download")
+
+    device = config.get_device()
+    print(f"Indicizzo {len(ids)} miniature (device: {device})...")
+    model, preprocess, _ = load_clip(device)
+    embeddings = encode_images(model, preprocess, paths, device)
+
+    config.INDEX_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = config.INDEX_PATH.with_name(config.INDEX_PATH.name + ".tmp")
+    torch.save({"model_name": config.CLIP_MODEL_NAME,
+                "pretrained": config.CLIP_PRETRAINED,
+                "tag": WEIGHTS_TAG,
+                "ids": ids,
+                "embeddings": embeddings}, tmp)
+    tmp.replace(config.INDEX_PATH)   # mai un indice a meta' con il nome finale
+    return len(ids)
+
+
+def load_index(catalog: dict[str, dict]) -> tuple[list[str], torch.Tensor]:
+    """(ID, embedding) da index.pt.
+
+    Errore se manca o se non corrisponde a modello, pesi o catalogo attuali.
+    """
+    if not config.INDEX_PATH.exists():
+        raise FileNotFoundError(
+            f"Indice mancante: {config.INDEX_PATH} (esegui src.asset_pipeline.retrieve)")
+
+    data = torch.load(config.INDEX_PATH, map_location="cpu", weights_only=True)
+    expected = (config.CLIP_MODEL_NAME, config.CLIP_PRETRAINED,
+                WEIGHTS_TAG, sorted(catalog))
+    found = (data["model_name"], data["pretrained"], data.get("tag"), data["ids"])
+    if found != expected or len(data["embeddings"]) != len(data["ids"]):
+        raise ValueError(
+            "Indice non aggiornato: esegui src.asset_pipeline.retrieve --refresh")
+    return data["ids"], data["embeddings"]
+
+
+# --- Ricerca ----------------------------------------------------------------
+
+@lru_cache(maxsize=1)
+def _runtime() -> tuple[torch.nn.Module, Callable, list[str], torch.Tensor]:
+    """Modello e indice, caricati una sola volta (su INFERENCE_DEVICE)."""
+    ids, gallery = load_index(load_catalog())   # prima l'indice: fallisce subito
+    model, _, tokenizer = load_clip(config.INFERENCE_DEVICE)
+    return model, tokenizer, ids, gallery
+
+
+def search(description: str, k: int = 5) -> list[tuple[str, float]]:
+    """I k asset piu' simili alla descrizione (in inglese): [(ID, score), ...]."""
+    if not description.strip():
+        raise ValueError("descrizione vuota")
+    if k < 1:
+        raise ValueError("k deve essere almeno 1")
+    model, tokenizer, ids, gallery = _runtime()
+    query = encode_texts(model, tokenizer, [description], config.INFERENCE_DEVICE)
+    return rank(query, gallery, ids, k)[0]
+
+
+# --- Controllo manuale ------------------------------------------------------
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Indice CLIP e ricerca nel catalogo.")
+    parser.add_argument("query", nargs="?", help="descrizione in inglese da cercare")
+    parser.add_argument("--refresh", action="store_true",
+                        help="ricrea index.pt anche se e' valido")
+    args = parser.parse_args()
+
+    catalog = load_catalog()
+    rebuild = args.refresh
+    if not rebuild:
+        try:
+            load_index(catalog)
+        except (FileNotFoundError, ValueError) as exc:
+            print(exc)
+            rebuild = True
+    if rebuild:
+        try:
+            count = build_index(catalog)
+        except FileExistsError as exc:
+            print(exc)
+            return 1
+        print(f"Indice salvato: {config.INDEX_PATH} ({count} asset)")
+    elif args.query is None:
+        print(f"Indice gia' aggiornato: {config.INDEX_PATH}")
+
+    if args.query is not None:
+        print(f"\nRisultati per {args.query!r}:")
+        for position, (asset_id, score) in enumerate(search(args.query), start=1):
+            print(f"  {position}. {score:.4f}  {asset_id}  ({catalog[asset_id]['name']})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

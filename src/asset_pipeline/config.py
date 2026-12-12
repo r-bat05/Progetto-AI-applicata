@@ -36,6 +36,12 @@ MOCK_MESH_PATH = "mocks/dummy_asset.glb"
 CLIP_MODEL_NAME = "ViT-B-32"
 CLIP_PRETRAINED = "laion2b_s34b_b79k"
 
+# Indice e valutazione (passo 6)
+INDEX_PATH = DATA_DIR / "index.pt"                          # embedding delle miniature
+BASELINE_METRICS_PATH = DATA_DIR / "baseline_metrics.json"
+EMBED_BATCH_SIZE = 64                                       # immagini o testi per volta
+RECALL_KS = (1, 5)
+
 # Score CLIP minimo per usare Poly Haven invece di TripoSR (si calibra al passo 8)
 THRESHOLD: float | None = None
 
