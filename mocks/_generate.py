@@ -12,7 +12,7 @@ g = SceneGraph(scene_id="demo_study", objects=[
                 position=(0, 0, 0.5), bbox_size=(1.0, 1.0, 1.0)),
     SceneObject(id="lamp_01", description="vintage brass desk lamp", mesh_path="mocks/dummy_asset.glb",
                 position=(0.2, 0, 1.15), scale=0.3, bbox_size=(0.3, 0.3, 0.3),
-                spatial_relation=SpatialRelation(relation="on_top_of", target_id="desk_01")),
+                spatial_relations=[SpatialRelation(relation="on_top_of", target_id="desk_01")]),
 ])
 (M / "sample_scene_graph.json").write_text(g.model_dump_json(indent=2))
 (M / "sample_vlm_feedback.json").write_text(VLMFeedback(
