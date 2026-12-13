@@ -224,3 +224,6 @@ __marimo__/
 
 # Output creato da modulo blender_engine
 outputs/
+
+# File che fa resoconto della cartella
+contesto_progetto.md

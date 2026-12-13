@@ -17,10 +17,10 @@
     {
       "id": "lamp_01",
       "description": "desk lamp",
-      "mesh_path": null,
+      "mesh_path": "mocks/dummy_asset.glb",
       "position": [0.0, 0.0, 0.0],
       "rotation_deg": [0.0, 0.0, 0.0],
-      "scale": 1.0,
+      "scale": 0.4,
       "spatial_relation": {
         "relation": "on_top_of",
         "target_id": "desk_01"
