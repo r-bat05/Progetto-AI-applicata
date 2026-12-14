@@ -1,5 +1,5 @@
 [project]
-name = "progetto-c4"
+name = "progetto-ai-applicata"
 version = "0.1.0"
 description = "C4 - Costruire scene 3D parlando"
 requires-python = ">=3.10"
@@ -8,6 +8,12 @@ dependencies = [
     "openai>=1.40",
     "python-dotenv>=1.0",
 ]
-# Dipendenze pesanti: aggiungetele quando servono, es.
-#   uv add faster-whisper          (Membro 2)
-#   uv add torch open_clip_torch   (Membro 3)
+
+[project.optional-dependencies]
+voice = ["faster-whisper>=1.0", "sounddevice>=0.4"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
