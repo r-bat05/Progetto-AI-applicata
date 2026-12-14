@@ -58,3 +58,13 @@ uv run python -m src.asset_pipeline.retrieve
 REM calcolo della soglia --- I VALORI RESTITUITI VANNO MESSI IN config.py al posto del None (THRESHOLD e THRESHOLD_WEIGHTS_TAG)
 REM restituisce 'config.py e' gia' aggiornato.'
 uv run python -m src.asset_pipeline.evaluate --threshold
+
+
+REM passo 9: da json si ottiene il .glb che è necessario per visualizzare l'img su Blender
+REM genera .glb dell'asset sedia presente in thumbnails
+uv run python -m src.asset_pipeline.convert ArmChair_01
+REM rilanciare il comando, non deve riscaricare i .glb -- non deve appesantire. Lanciare poi
+REM deve stampare origine: cache (nessun download).
+uv run python -m src.asset_pipeline.convert ArmChair_01
+REM staccare internet e rilanciare uv run python -m src.asset_pipeline.convert ArmChair_01. deve funzionare
+REM ricollegarsi a internet e fare la conversione

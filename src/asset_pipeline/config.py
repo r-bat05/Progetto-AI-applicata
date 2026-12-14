@@ -63,6 +63,11 @@ THRESHOLD_PLOT_PATH = DATA_DIR / "threshold.svg"   # grafico per la relazione
 # In esecuzione CLIP gira su CPU: la GPU resta a Ollama e Blender
 INFERENCE_DEVICE = "cpu"
 
+# Dal catalogo al .glb (passo 9)
+MODEL_RESOLUTION = "1k"                        # risoluzione delle texture glTF
+MODELS_DIR = DATA_DIR / "models"               # glTF originali scaricati
+POLYHAVEN_GLB_DIR = CACHE_DIR / "polyhaven"    # .glb pronti
+
 
 def get_device() -> str:
     """Device per training e indicizzazione: cuda, altrimenti mps, altrimenti cpu."""

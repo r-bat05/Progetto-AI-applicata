@@ -232,6 +232,17 @@ scene.export(out_path)
 
 - [ ] Apri 5-10 risultati in Blender: scala, orientamento, texture, origine. Se `trimesh` perde i materiali, converti con Blender in background.
 
+**Cosa è stato fatto nel passo 9**
+
+`convert.from_polyhaven(asset_id)` chiede a `/files/{id}` il glTF a 1k, scarica il `.gltf` e tutti i file di `include` in `data/asset_pipeline/models/` (con controllo MD5; percorsi assoluti o con `..` rifiutati) e salva il `.glb` in `assets_cache/polyhaven/<id>_1k.glb`, restituendo il percorso relativo. Se il `.glb` esiste già non usa la rete.
+
+A differenza della traccia, trimesh non riesporta il modello: serve solo a misurarlo e controllarlo. Il `.glb` è il glTF originale impacchettato in un unico file, quindi materiali, normali e texture restano identici. Per il pivot si aggiungono due nodi: `<id>_root` nell'origine e `<id>_offset`, che porta il centro della base sull'origine. Prima di salvare, il file viene riaperto per verificare che la base sia a Y=0 e centrata in X e Z.
+
+**Limiti:** l'orientamento del fronte non viene corretto (dipende dal modello originale); un asset con più oggetti viene centrato come gruppo. Le dimensioni del glTF possono differire da quelle del catalogo: in `desk_lamp_arm_01` la larghezza è 0,202 m contro 0,408 m, e il file non contiene scheletri, animazioni o trasformazioni che lo spieghino. Il collegamento a `resolve_asset` arriva al passo 11.
+
+**File:** `convert.py` (nuovo); aggiornato `config.py`.
+
+
 ### Passo 10: generazione (`generate.py`)
 
 Sviluppa questa parte in un notebook Colab o in un ambiente separato: le dipendenze di TripoSR possono entrare in conflitto con le altre.
