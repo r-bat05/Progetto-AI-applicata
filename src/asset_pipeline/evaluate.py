@@ -1,19 +1,23 @@
-"""Modulo 3 - Passi 5 e 6: query di valutazione e Recall@K.
-
-Il passo 8 aggiungera' qui la soglia di confidenza.
+"""Modulo 3 - Passi 5, 6 e 8: query di valutazione, Recall@K e soglia.
 
 Uso (dalla radice del repository, dopo il download del passo 3):
     uv run python -m src.asset_pipeline.evaluate             # controlla il file di query
     uv run python -m src.asset_pipeline.evaluate --review    # + pagina HTML con le miniature
     uv run python -m src.asset_pipeline.evaluate --baseline  # + Recall@K di CLIP zero-shot
+    uv run python -m src.asset_pipeline.evaluate --threshold # + soglia di confidenza
 
 Recall@K: quota di testi per cui almeno un asset corretto e' tra i primi K.
 La ricerca avviene sempre in tutto il catalogo, come in resolve_asset.
+
+Soglia: una query e' "accettata" (si usa Poly Haven) se lo score del primo
+risultato e' >= soglia. Si sceglie su val massimizzando la balanced accuracy tra
+query con risposta e query assenti; test serve solo a misurare l'errore.
 """
 import argparse
 import hashlib
 import html
 import json
+import math
 import os
 import re
 import sys
@@ -27,7 +31,8 @@ import torch
 from src.asset_pipeline import config
 from src.asset_pipeline.dataset import (build_texts, clean_name, group_assets, group_key, load_splits)
 from src.asset_pipeline.download import load_catalog, thumbnail_path
-from src.asset_pipeline.retrieve import encode_images, encode_texts, load_clip, rank
+from src.asset_pipeline.retrieve import (active_weights, encode_images, encode_texts,
+                                         load_clip, rank, search, weights_tag)
 
 EVAL_SPLITS = ("val", "test")   # val: per le scelte; test: solo per i numeri finali
 ABSENT_SCENARIO = "absent"      # query su oggetti che il catalogo non contiene
@@ -267,6 +272,204 @@ def format_metrics(metrics: dict) -> str:
     return "\n".join(rows)
 
 
+# --- Soglia di confidenza (passo 8) ------------------------------------------
+
+@dataclass(frozen=True)
+class ScoredQuery:
+    query: str
+    present: bool    # il catalogo contiene un asset corretto
+    score: float     # similarita' del primo risultato
+    top_id: str
+    correct: bool    # il primo risultato e' tra quelli corretti
+
+
+def score_queries(queries: list[EvalQuery]) -> list[ScoredQuery]:
+    """Primo risultato di ogni query, con lo stesso percorso di resolve_asset.
+
+    search() usa index.pt, i pesi attivi e INFERENCE_DEVICE: la soglia e' quindi
+    calibrata esattamente sugli score che vedra' in esecuzione.
+    """
+    scored = []
+    for q in queries:
+        top_id, score = search(q.query, k=1)[0]
+        scored.append(ScoredQuery(q.query, not q.is_absent, score, top_id,
+                                  top_id in q.relevant_ids))
+    return scored
+
+
+def _scores(scored: list[ScoredQuery], present: bool) -> list[float]:
+    values = [s.score for s in scored if s.present == present]
+    if not values:
+        raise ValueError("servono query sia con risposta sia assenti")
+    return values
+
+
+def threshold_metrics(scored: list[ScoredQuery], threshold: float) -> dict:
+    """Errori della regola "score >= threshold" (quella di resolve_asset)."""
+    present, absent = _scores(scored, True), _scores(scored, False)
+    accepted = [s for s in scored if s.present and s.score >= threshold]
+    false_accepts = sum(score >= threshold for score in absent)
+    false_rejects = len(present) - len(accepted)
+    present_accepted = len(accepted) / len(present)
+    absent_rejected = 1 - false_accepts / len(absent)
+    return {
+        "n_present": len(present),
+        "n_absent": len(absent),
+        "present_accepted": present_accepted,
+        "absent_rejected": absent_rejected,
+        "balanced_accuracy": (present_accepted + absent_rejected) / 2,
+        "false_accepts": false_accepts,
+        "false_rejects": false_rejects,
+        "error_rate": (false_accepts + false_rejects) / len(scored),
+        "top1_correct_when_accepted": (
+            sum(s.correct for s in accepted) / len(accepted) if accepted else None),
+    }
+
+
+def choose_threshold(scored: list[ScoredQuery]) -> float:
+    """Soglia con la balanced accuracy piu' alta.
+
+    Si provano i punti medi tra score consecutivi. A parita' vince l'intervallo
+    piu' largo (piu' margine su query nuove), poi la soglia piu' alta.
+    """
+    values = sorted({s.score for s in scored})
+    if len(values) < 2:
+        raise ValueError("servono almeno due score diversi")
+    candidates = []
+    for low, high in zip(values, values[1:]):
+        threshold = round((low + high) / 2, 6)
+        accuracy = threshold_metrics(scored, threshold)["balanced_accuracy"]
+        # round: due accuratezze uguali non devono differire per l'aritmetica float
+        candidates.append((round(accuracy, 9), high - low, threshold))
+    return max(candidates)[2]
+
+
+def roc_auc(scored: list[ScoredQuery]) -> float:
+    """Probabilita' che una query presente abbia score maggiore di una assente.
+
+    Misura la separazione senza scegliere una soglia: 1 perfetta, 0.5 casuale.
+    """
+    present, absent = _scores(scored, True), _scores(scored, False)
+    wins = sum((p > a) + 0.5 * (p == a) for p in present for a in absent)
+    return wins / (len(present) * len(absent))
+
+
+def build_threshold_svg(by_split: dict[str, list[ScoredQuery]], threshold: float) -> str:
+    """Istogrammi degli score (presenti e assenti) per split, con la soglia.
+
+    Le altezze sono percentuali del proprio gruppo, perche' i due gruppi hanno
+    numerosita' diverse. Assi uguali in tutti i riquadri.
+    """
+    step = 0.01
+    every = [s.score for scored in by_split.values() for s in scored] + [threshold]
+    first = math.floor(min(every) / step)
+    n_bins = math.floor(max(every) / step) + 1 - first
+    width, panel_h, left, plot_w, plot_h, top = 760, 240, 60, 680, 160, 45
+    bar_w = plot_w / n_bins
+    colors = {True: "#1f77b4", False: "#d62728"}
+
+    histograms = {}
+    for split, scored in by_split.items():
+        for present in colors:
+            values = _scores(scored, present)
+            counts = Counter(math.floor(v / step) - first for v in values)
+            histograms[split, present] = {b: n / len(values) for b, n in counts.items()}
+    peak = max(max(h.values()) for h in histograms.values())
+
+    def x(value: float) -> float:
+        return left + (value / step - first) * bar_w
+
+    height = panel_h * len(by_split)
+    parts = [f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
+             f"viewBox='0 0 {width} {height}' font-family='sans-serif' font-size='12'>",
+             f"<rect width='{width}' height='{height}' fill='white'/>"]
+    for number, split in enumerate(by_split):
+        y0 = number * panel_h + top
+        base = y0 + plot_h
+        parts.append(f"<text x='{left}' y='{y0 - 22}' font-size='14' font-weight='bold'>"
+                     f"{split}</text>")
+        for present, color in colors.items():
+            for b, share in histograms[split, present].items():
+                bar_h = share / peak * plot_h
+                parts.append(f"<rect x='{left + b * bar_w:.1f}' y='{base - bar_h:.1f}' "
+                             f"width='{bar_w:.1f}' height='{bar_h:.1f}' fill='{color}' "
+                             "fill-opacity='0.55'/>")
+        parts.append(f"<path d='M{left},{y0}V{base}H{left + plot_w}' fill='none' "
+                     "stroke='black'/>")
+        parts.append(f"<text x='{left - 6}' y='{y0 + 4}' text-anchor='end'>{peak:.0%}</text>"
+                     f"<text x='{left - 6}' y='{base + 4}' text-anchor='end'>0%</text>")
+        for tick in range(first, first + n_bins + 1):
+            if tick % 5 == 0:
+                parts.append(f"<text x='{x(tick * step):.1f}' y='{base + 16}' "
+                             f"text-anchor='middle'>{tick * step:.2f}</text>")
+        parts.append(f"<line x1='{x(threshold):.1f}' x2='{x(threshold):.1f}' y1='{y0 - 8}' "
+                     f"y2='{base}' stroke='black' stroke-width='2' stroke-dasharray='5,4'/>"
+                     f"<text x='{x(threshold):.1f}' y='{y0 - 12}' text-anchor='middle'>"
+                     f"soglia {threshold:.4f}</text>")
+        parts.append(f"<text x='{width - 20}' y='{y0 - 24}' text-anchor='end'>"
+                     f"<tspan fill='{colors[True]}'>&#9632; con risposta</tspan>  "
+                     f"<tspan fill='{colors[False]}'>&#9632; assenti</tspan></text>")
+        parts.append(f"<text x='{left + plot_w / 2}' y='{base + 32}' text-anchor='middle'>"
+                     "score CLIP del primo risultato</text>")
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
+def run_threshold(catalog: dict[str, dict]) -> dict:
+    """Sceglie la soglia su val, la misura su test, salva numeri e grafico."""
+    if active_weights() is None:   # la soglia dello zero-shot sarebbe sbagliata
+        raise FileNotFoundError(
+            f"Pesi fine-tuned mancanti: copia {config.WEIGHTS_PATH.name} in "
+            f"{config.DATA_DIR}")
+    by_split = {split: score_queries(load_eval_queries(catalog, split))
+                for split in EVAL_SPLITS}
+    threshold = choose_threshold(by_split["val"])
+
+    report = {
+        "weights_tag": weights_tag(),
+        "catalog_fingerprint": catalog_fingerprint(catalog),
+        "threshold": threshold,
+        "metrics": {split: threshold_metrics(scored, threshold)
+                              | {"auc": roc_auc(scored)}
+                    for split, scored in by_split.items()},
+        "details": {split: [vars(s) for s in scored]
+                    for split, scored in by_split.items()},
+    }
+    config.THRESHOLD_METRICS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    config.THRESHOLD_METRICS_PATH.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    config.THRESHOLD_PLOT_PATH.write_text(build_threshold_svg(by_split, threshold),
+                                          encoding="utf-8")
+    return report
+
+
+def format_threshold(report: dict) -> str:
+    """Riepilogo leggibile: metriche, errori di test e righe per config.py."""
+    threshold, tag = report["threshold"], report["weights_tag"]
+    rows = [f"\nSoglia scelta su val: {threshold}  (pesi {tag})",
+            f"{'split':<6}{'presenti ok':>13}{'assenti ok':>12}{'bal. acc.':>11}"
+            f"{'errore':>9}{'AUC':>7}{'top1 ok se accettata':>23}"]
+    for split, m in report["metrics"].items():
+        top1 = m["top1_correct_when_accepted"]
+        rows.append(f"{split:<6}{m['present_accepted']:>13.1%}{m['absent_rejected']:>12.1%}"
+                    f"{m['balanced_accuracy']:>11.1%}{m['error_rate']:>9.1%}{m['auc']:>7.3f}"
+                    f"{'-' if top1 is None else f'{top1:.1%}':>23}")
+
+    rows.append("\nErrori su test:")
+    for s in report["details"]["test"]:
+        if (s["score"] >= threshold) != s["present"]:
+            kind = "rifiutata ma presente" if s["present"] else "accettata ma assente"
+            rows.append(f"  {kind:<22} {s['score']:.4f}  {s['query']!r} -> {s['top_id']}")
+
+    if (config.THRESHOLD, config.THRESHOLD_WEIGHTS_TAG) == (threshold, tag):
+        rows.append("\nconfig.py e' gia' aggiornato.")
+    else:
+        rows.append("\nCopia in config.py, al posto delle righe attuali:\n"
+                    f"THRESHOLD: float | None = {threshold}\n"
+                    f'THRESHOLD_WEIGHTS_TAG: str | None = "{tag}"')
+    return "\n".join(rows)
+
+
 # --- Controllo visivo ---------------------------------------------------------
 
 _REVIEW_CSS = """
@@ -319,6 +522,8 @@ def main() -> int:
     parser.add_argument("--finetuned", nargs="?", type=Path, const=config.WEIGHTS_PATH,
                     help="calcola e salva Recall@K dei pesi fine-tuned "
                             "(default: quelli attivi)")
+    parser.add_argument("--threshold", action="store_true",
+                        help="sceglie la soglia su val e misura l'errore su test")
     args = parser.parse_args()
 
     catalog = load_catalog()
@@ -366,6 +571,16 @@ def main() -> int:
         print(format_metrics(run_evaluation(catalog, args.finetuned,
                                             config.FINETUNED_METRICS_PATH)))
         print(f"\nMetriche salvate in {config.FINETUNED_METRICS_PATH}")
+
+    if args.threshold:
+        try:
+            report = run_threshold(catalog)
+        except (FileNotFoundError, ValueError) as exc:
+            print(exc)
+            return 1
+        print(format_threshold(report))
+        print(f"\nNumeri: {config.THRESHOLD_METRICS_PATH}\n"
+              f"Grafico: {config.THRESHOLD_PLOT_PATH}")
     return 0
 
 

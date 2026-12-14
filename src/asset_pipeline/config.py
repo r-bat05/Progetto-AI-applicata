@@ -52,8 +52,13 @@ TRAIN_LR = 1e-5
 TRAIN_WEIGHT_DECAY = 0.01
 TRAIN_SEED = 42
 
-# Score CLIP minimo per usare Poly Haven invece di TripoSR (si calibra al passo 8)
-THRESHOLD: float | None = None
+# Soglia di confidenza (passo 8): score CLIP minimo per usare Poly Haven invece
+# di TripoSR. I due valori li stampa "evaluate --threshold" e valgono solo per i
+# pesi indicati dal tag: dopo un nuovo fine-tuning vanno ricalcolati.
+THRESHOLD: float | None = 0.253958
+THRESHOLD_WEIGHTS_TAG: str | None = "finetuned-5dadb02918aa"
+THRESHOLD_METRICS_PATH = DATA_DIR / "threshold_metrics.json"
+THRESHOLD_PLOT_PATH = DATA_DIR / "threshold.svg"   # grafico per la relazione
 
 # In esecuzione CLIP gira su CPU: la GPU resta a Ollama e Blender
 INFERENCE_DEVICE = "cpu"

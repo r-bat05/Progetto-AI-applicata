@@ -47,3 +47,14 @@ REM finetuning (no training, solo testing)
 uv run python -m src.asset_pipeline.evaluate --finetuned
 REM ricerca: cercando "sedia di legno" deve dare le miniature delle sedie
 uv run python -m src.asset_pipeline.retrieve "wooden chair"
+
+
+
+REM passo 8: settaggio di una soglia
+REM comandi OPZIONALI: serve per avere in data/asset_pipeline catalog, thumbnails e clip_finetunend
+uv sync
+uv run python -m src.asset_pipeline.download
+uv run python -m src.asset_pipeline.retrieve
+REM calcolo della soglia --- I VALORI RESTITUITI VANNO MESSI IN config.py al posto del None (THRESHOLD e THRESHOLD_WEIGHTS_TAG)
+REM restituisce 'config.py e' gia' aggiornato.'
+uv run python -m src.asset_pipeline.evaluate --threshold

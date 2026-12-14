@@ -199,6 +199,23 @@ Ancora meglio allegare cartella data/asset_pipeline
 
 Le due distribuzioni si sovrapporranno: mostra il grafico nella relazione.
 
+**Cosa è stato fatto nel passo 8**
+
+Si usa CLIP fine-tuned (epoca 8) e si prende lo score top-1 di ogni query scritta a mano, calcolato con `retrieve.search`, lo stesso percorso di `resolve_asset` (`index.pt`, CPU). Ogni split contiene 50 query con almeno un asset corretto e 20 query di oggetti assenti dal catalogo. La regola è: se lo score è maggiore o uguale alla soglia si usa Poly Haven, altrimenti TripoSR.
+
+La soglia è scelta solo sulla validazione, massimizzando la balanced accuracy tra query presenti e assenti. I candidati sono i punti medi tra score consecutivi; a parità vince l'intervallo più largo, poi la soglia più alta. La soglia scelta è **X,XXXX** e il test serve solo a misurare l'errore.
+
+| Split | Presenti accettate | Assenti rifiutate | Balanced acc. | Errore | AUC | Top-1 corretto tra le accettate |
+|---|---|---|---|---|---|---|
+| val | XX,X | XX,X | XX,X | XX,X | 0,XXX | XX,X |
+| test | XX,X | XX,X | XX,X | XX,X | 0,XXX | XX,X |
+
+Sul test la balanced accuracy è XX,X%, con X oggetti assenti accettati per errore e X query presenti rifiutate. La distribuzione degli score dei due gruppi è mostrata in `threshold.svg`.
+
+**Limiti:** ogni split ha solo 20 query assenti, quindi un singolo errore sposta quella percentuale di 5 punti. La soglia è calibrata su query descrittive e va ricontrollata con le descrizioni prodotte dal Modulo 2. Vale solo per i pesi con cui è stata calcolata: dopo un nuovo fine-tuning va rifatta.
+
+**File:** aggiornati `evaluate.py` (`--threshold`) e `config.py` (`THRESHOLD`, `THRESHOLD_WEIGHTS_TAG`). I numeri e il grafico sono salvati in `threshold_metrics.json` e `threshold.svg`, in `data\asset_pipeline\` (non su Git).
+
 ### Passo 9: dal catalogo al `.glb` (`convert.py`)
 
 - [ ] `GET /files/{id}`, scegli glTF a risoluzione `1k`.
