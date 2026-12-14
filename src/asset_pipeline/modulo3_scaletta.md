@@ -211,7 +211,7 @@ La soglia è scelta solo sulla validazione, massimizzando la balanced accuracy t
 | test | XX,X | XX,X | XX,X | XX,X | 0,XXX | XX,X |
 
 Sul test la balanced accuracy è XX,X%, con X oggetti assenti accettati per errore e X query presenti rifiutate. La distribuzione degli score dei due gruppi è mostrata in `threshold.svg`.
-
+ 
 **Limiti:** ogni split ha solo 20 query assenti, quindi un singolo errore sposta quella percentuale di 5 punti. La soglia è calibrata su query descrittive e va ricontrollata con le descrizioni prodotte dal Modulo 2. Vale solo per i pesi con cui è stata calcolata: dopo un nuovo fine-tuning va rifatta.
 
 **File:** aggiornati `evaluate.py` (`--threshold`) e `config.py` (`THRESHOLD`, `THRESHOLD_WEIGHTS_TAG`). I numeri e il grafico sono salvati in `threshold_metrics.json` e `threshold.svg`, in `data\asset_pipeline\` (non su Git).
