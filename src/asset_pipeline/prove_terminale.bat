@@ -74,3 +74,52 @@ REM pivot (file .glb) per ogni file
 uv run python -c "import glob, trimesh; [print(p, trimesh.load(p, force='scene').bounds.round(3).tolist()) for p in glob.glob('assets_cache/polyhaven/*.glb')]"
 REM verificare che se di un asset ha già il .glb non deve rifare la conversione, ma usare la cache (asset/cache) in cui li ha salvati
 uv run python -m src.asset_pipeline.convert ArmChair_01
+
+
+
+REM passo 10
+REM diviso in più punti
+REM verifico che la generazione dei .glb dia le dimensioni corrette
+uv run python -m src.asset_pipeline.generate --dry-run "floor lamp" "a side table" "a wool rug" "a strange gadget" REM Attesi: height 1.5, height 0.5 (non table), longest 2, height 0.5 (default).
+REM verifico le mesh asimmetriche
+uv run python -c "import trimesh; trimesh.creation.box(extents=(1,2,3)).export('prova.ply')"
+uv run python -m src.asset_pipeline.generate --orient-only prova.ply prova_orient.glb
+REM Atteso [2. 3. 1.] + generazione di un file di prova
+uv run python -c "import trimesh; print(trimesh.load('prova_orient.glb', force='mesh').extents)"
+REM verifica correttezza _clean. Risultato atteso:
+REM input: facce 3084
+REM pulito: facce 3072, con i vertici di input meno 8 (quelli del frammento)
+REM colori: vertex con il numero di righe uguale ai vertici di pulito
+REM input non modificato: facce 3084
+REM scala: ('height', 0.5) [0.25, 0.5, 0.25]
+uv run python -c "
+import numpy as np, trimesh
+from src.asset_pipeline import generate as g
+big = trimesh.creation.box(extents=(1, 2, 1))
+for _ in range(4):
+    big = big.subdivide()
+big.apply_translation((0, 1, 0))
+small = trimesh.creation.box(extents=(0.01, 0.01, 0.01))
+small.apply_translation((5, 0.005, 0))
+m = trimesh.util.concatenate([big, small])
+m.visual.vertex_colors = np.tile([255, 0, 0, 255], (len(m.vertices), 1)).astype(np.uint8)
+print('input  : vertici', len(m.vertices), 'facce', len(m.faces))
+c = g._clean(m)
+print('pulito : vertici', len(c.vertices), 'facce', len(c.faces))
+print('colori :', c.visual.kind, c.visual.vertex_colors.shape)
+print('input non modificato: facce', len(m.faces))
+s, info = g._scale_to_target(c, 'a side table')
+print('scala  :', info, s.extents.round(4).tolist())
+"
+
+
+
+REM test sulla generazione di .glb
+uv run python -m src.asset_pipeline.generate --selftest
+uv run python -m src.asset_pipeline.generate --dry-run "a wooden desk lamp"
+uv run python -m src.asset_pipeline.generate --orient-only prova.ply prova_orient.glb
+REM Attesa: altezza 0.7 m e base a Y=0
+uv run python -m src.asset_pipeline.generate --from-mesh prova.ply "a bean bag"      
+REM elimina file di prova
+Remove-Item assets_cache\triposr\a_bean_bag_c646fcf2.glb
+Remove-Item prova_orient.glb
