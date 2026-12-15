@@ -14,6 +14,7 @@ Uso (dalla radice del repository):
     uv run python -m src.asset_pipeline.generate --orient-only mesh_grezza.ply prova_orient.glb
     uv run python -m src.asset_pipeline.generate --from-mesh mesh_grezza.ply "a bean bag"
     uv run python -m src.asset_pipeline.generate --selftest
+    uv run python -m src.asset_pipeline.generate --image-only "a bean bag"   (GPU: Colab)
 """
 import argparse
 import hashlib
@@ -23,11 +24,14 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import trimesh
 
 from src.asset_pipeline import config
+if TYPE_CHECKING:  # solo per i tipi: PIL non si importa a livello di modulo
+    from PIL import Image
 
 MAX_DESCRIPTION_CHARS = 200
 _SLUG_CHARS = 40
@@ -322,7 +326,71 @@ def from_raw_mesh(mesh_path, description: str, out_path: Path | None = None) -> 
 
 
 # --- 4. Backend GPU: SD-Turbo, rembg, TripoSR
+def _require_cuda() -> None:
+    """RuntimeError con messaggio chiaro se manca torch o la GPU CUDA."""
+    try:
+        import torch
+    except ImportError as exc:
+        raise RuntimeError("torch non e' installato: la generazione si fa su Colab o su un PC "
+                           "NVIDIA con un ambiente separato (pre-genera con --file su Colab)"
+                           ) from exc
+    if not torch.cuda.is_available():
+        raise RuntimeError("TripoSR richiede una GPU CUDA: pre-genera con --file su Colab")
 
+
+def _load_sd():
+    """Carica SD-Turbo in fp16 sulla GPU (da chiamare una volta per batch)."""
+    import torch
+    from diffusers import AutoPipelineForText2Image
+
+    pipe = AutoPipelineForText2Image.from_pretrained(
+        config.SD_MODEL_ID, torch_dtype=torch.float16, variant="fp16")
+    pipe = pipe.to("cuda")
+    pipe.set_progress_bar_config(disable=True)
+    return pipe
+
+
+def _save_image(image: "Image.Image", path: Path) -> None:
+    """Salva un'immagine PNG in modo atomico (riusa _write_atomic)."""
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    _write_atomic(path, buffer.getvalue())
+
+
+def _text_to_images(pipe, descriptions) -> tuple[dict[str, "Image.Image"], dict[str, Exception]]:
+    """Descrizioni -> immagini con SD-Turbo; salva work_dir/image.png per ciascuna.
+
+    Seed deterministico dalla chiave. Un'immagine fallita non ferma le altre: l'errore
+    viene stampato e raccolto. Restituisce (immagini, errori), entrambi indicizzati
+    dalla descrizione normalizzata (o dal testo originale se non e' normalizzabile).
+    """
+    import torch
+
+    images: dict[str, "Image.Image"] = {}
+    errors: dict[str, Exception] = {}
+    for text in dict.fromkeys(descriptions):          # senza duplicati, ordine mantenuto
+        label = str(text)
+        try:
+            normalized = normalize_description(text)
+            label = normalized
+            if normalized in images:                  # duplicato dopo la normalizzazione
+                continue
+            seed = seed_from_key(make_key(normalized))
+            generator = torch.Generator("cuda").manual_seed(seed)
+            image = pipe(prompt=build_prompt(normalized),
+                         num_inference_steps=config.SD_STEPS,
+                         guidance_scale=config.SD_GUIDANCE,
+                         height=config.SD_IMAGE_SIZE,
+                         width=config.SD_IMAGE_SIZE,
+                         generator=generator).images[0]
+            _save_image(image, work_dir(normalized) / "image.png")
+            images[normalized] = image
+        except Exception as exc:  # noqa: BLE001 - un errore per oggetto non ferma il batch
+            errors[label] = exc
+            print(f"ERRORE {label[:40]!a}: {type(exc).__name__}: {exc}")
+            if isinstance(exc, torch.cuda.OutOfMemoryError):
+                torch.cuda.empty_cache()
+    return images, errors
 
 # --- 5. API: from_text, generate_batch
 
@@ -499,6 +567,22 @@ def _run_from_mesh(mesh_arg: str, description: str) -> int:
     print(f"facce     : {info['faces']}")
     return 0
 
+def _run_image_only(descriptions: list[str]) -> int:
+    """Solo testo -> immagine: salva image.png per ciascuna descrizione (giudicare il prompt)."""
+    try:
+        _require_cuda()
+        pipe = _load_sd()
+    except ImportError as exc:
+        print(f"ERRORE modulo mancante: {exc} (pip install diffusers transformers accelerate)")
+        return 1
+    except (RuntimeError, OSError) as exc:
+        print(f"ERRORE {exc}")
+        return 1
+    images, errors = _text_to_images(pipe, descriptions)
+    for normalized in images:
+        print(f"immagine  : {_display_path(work_dir(normalized) / 'image.png').as_posix()}")
+    print(f"\nImmagini: {len(images)} ok, {len(errors)} errori")
+    return 0 if images and not errors else 1
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
@@ -514,6 +598,8 @@ def main(argv: list[str] | None = None) -> int:
                            "(serve una descrizione)")
     mode.add_argument("--selftest", action="store_true",
                       help="controlli su orientamento, pulizia, scala e pivot (senza GPU)")
+    mode.add_argument("--image-only", action="store_true",
+                      help="solo testo -> immagine (SD-Turbo, serve GPU CUDA): salva image.png")
     args = parser.parse_args(argv)
 
     if args.selftest:
@@ -531,9 +617,14 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--from-mesh richiede esattamente una descrizione")
         return _run_from_mesh(args.from_mesh, args.descrizioni[0])
 
+    if args.image_only:
+        if not args.descrizioni:
+            parser.error("--image-only richiede almeno una descrizione")
+        return _run_image_only(args.descrizioni)
+
     if not args.dry_run:
         parser.error("per ora sono disponibili solo --dry-run, --orient-only, "
-                     "--from-mesh e --selftest")
+                     "--from-mesh, --image-only e --selftest")
     if not args.descrizioni:
         parser.error("indica almeno una descrizione")
 
