@@ -123,3 +123,15 @@ uv run python -m src.asset_pipeline.generate --from-mesh prova.ply "a bean bag"
 REM elimina file di prova
 Remove-Item assets_cache\triposr\a_bean_bag_c646fcf2.glb
 Remove-Item prova_orient.glb
+
+REM Comandi di test locale e su Google Colab per generare asset con/senza GPU
+REM comandi da lanciare in locale (senza GPU, deve stampare un errore pulito, senza traceback)
+uv run python -m src.asset_pipeline.generate --image-only "a bean bag"
+uv run python -m src.asset_pipeline.generate --selftest
+
+REM comandi da lanciare sul colab, prima di lanciare i comandi, impostare la GPU `Runtime > Cambia tipo di runtime > T4 GPU` 
+REM (al termine dell'esecuzione, guarda a occhio data/asset_pipeline/generated/<chiave>/image.png, ci saranno 3 immagini generate)
+!git clone -b modulo_3__asset_pipeline https://github.com/r-bat05/Progetto-AI-applicata.git
+%cd Progetto-AI-applicata
+!pip install -q trimesh pillow numpy diffusers transformers accelerate
+!python -m src.asset_pipeline.generate --image-only "a bean bag" "a ceramic mug" "a wooden desk lamp"
