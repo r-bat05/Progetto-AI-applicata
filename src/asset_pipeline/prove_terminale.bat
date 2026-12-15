@@ -63,8 +63,14 @@ uv run python -m src.asset_pipeline.evaluate --threshold
 REM passo 9: da json si ottiene il .glb che è necessario per visualizzare l'img su Blender
 REM genera .glb dell'asset sedia presente in thumbnails
 uv run python -m src.asset_pipeline.convert ArmChair_01
+REM conversione in .glb di 8 esempi
+uv run python -m src.asset_pipeline.convert --search "wooden desk" "desk lamp" "wooden chair" "bookshelf" "sofa" "potted plant" "ceramic vase" "wall clock"
 REM rilanciare il comando, non deve riscaricare i .glb -- non deve appesantire. Lanciare poi
 REM deve stampare origine: cache (nessun download).
 uv run python -m src.asset_pipeline.convert ArmChair_01
 REM staccare internet e rilanciare uv run python -m src.asset_pipeline.convert ArmChair_01. deve funzionare
 REM ricollegarsi a internet e fare la conversione
+REM pivot (file .glb) per ogni file
+uv run python -c "import glob, trimesh; [print(p, trimesh.load(p, force='scene').bounds.round(3).tolist()) for p in glob.glob('assets_cache/polyhaven/*.glb')]"
+REM verificare che se di un asset ha già il .glb non deve rifare la conversione, ma usare la cache (asset/cache) in cui li ha salvati
+uv run python -m src.asset_pipeline.convert ArmChair_01

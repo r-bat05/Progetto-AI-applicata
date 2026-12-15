@@ -1,0 +1,165 @@
+[33mcommit 178bb94114a833c787073eb42ca1e107c23f55d0[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmodulo_3__asset_pipeline[m[33m, [m[1;31morigin/modulo_3__asset_pipeline[m[33m)[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Mon Dec 14 23:12:39 2026 +0100
+
+    elenco sistemazioni  da fare per altri moduli per allinearsi con il passo 9
+
+[33mcommit 22c95dbe3ce4ecff7897d9f2c7e16b33ecb17704[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Mon Dec 14 22:52:35 2026 +0100
+
+    implementazione passo 9; MANCA VERIFICA MANUALE DELLE DIMENSIONI SU BLENDER
+
+[33mcommit 3e0cc7c6f22a3ac8ddb7011b96f57a8e6e7adbd5[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Mon Dec 14 16:12:19 2026 +0100
+
+    commit di prova; mancato aggiornamento della scaletta
+
+[33mcommit 4ff4fa61be12a819e1aa20527ba9c65c51875620[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Mon Dec 14 15:45:07 2026 +0100
+
+    implementazione completa passo 8 - scaletta modulo 3
+
+[33mcommit c6f93561b62f4456c96721e56e0fb0a292377da7[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Sat Dec 12 19:45:23 2026 +0100
+
+    aggiornamento scaletta; indicati i risultati finali del testing
+
+[33mcommit 58785edf8f89d782baebb4c9e0d230ca260cc1a9[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Sat Dec 12 19:37:56 2026 +0100
+
+    training e finetuning del modello CLIP
+
+[33mcommit ca5c3c98592de2f4fa1b9d8450e4afd729825b53[m
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Sat Dec 12 17:18:24 2026 +0100
+
+    implementazione senza testing passo 7 modulo 3 (da testare)
+
+[33mcommit c3250c9691de511506b15f802feabdc3b154e6ef[m
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Sat Dec 12 16:51:49 2026 +0100
+
+    modificata scaletta al passo 6 (descrizione modello utilizzato
+
+[33mcommit 448853f6450f68b73e96c44c443395efccaa32bd[m
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Sat Dec 12 16:23:51 2026 +0100
+
+    implementazione completa passo 6 modulo 3
+
+[33mcommit 0f73f269c5fc5ae3eab8ffd5774829d189c06f6e[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Sat Dec 12 00:09:22 2026 +0100
+
+    Implementazione completa passo 5 - scalettaa modulo 3
+
+[33mcommit bf3bf8942b7e4cfffd99fd5e0f9610def9275c12[m
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Fri Dec 11 12:32:40 2026 +0100
+
+    eliminazione copia del catalogo
+
+[33mcommit 31d68c79fd66b55f6024d2c40b451be8ffec9bdc[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Fri Dec 11 11:42:34 2026 +0100
+
+    implementazione completa passo 4 - scaletta del modulo 3
+
+[33mcommit 76aeeb4f94981ed93ae0fc08b038aa6d164d1f8d[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Fri Dec 11 11:05:14 2026 +0100
+
+    implementazione completa del passo 3 della scaletta per il modulo 3
+
+[33mcommit 68163b4cfad97abc49302b067eb7405bb1348be3[m
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Thu Dec 10 17:31:29 2026 +0100
+
+    Completati passi 1-2 (del Modulo 3)
+
+[33mcommit 6a3d595800811d4e7846a9c5fdf481c6b0629cd7[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Thu Dec 10 16:54:56 2026 +0100
+
+    implementazione passi 1-2 scaletta modulo 3; parziale
+
+[33mcommit 9ef8a8bc8bb600f89059051f5e45f7427cec2911[m
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Thu Dec 10 12:23:07 2026 +0100
+
+    Condivisa la scaletta dei passi da svolgere per il Modulo 3
+
+[33mcommit 5f009d1e67cab8e7f388d534001ed0dad0d5743e[m
+Merge: d4f2115 3cc014f
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Thu Dec 10 12:10:19 2026 +0100
+
+    Merge branch 'main' into modulo_3__asset_pipeline
+
+[33mcommit 3cc014f162c468365a424f695c73c51151302e4b[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Thu Dec 10 12:09:15 2026 +0100
+
+    modifica condivisa per main: aggiornamento dei contratti (specifiche inserite sulla posizione degli oggetti)
+
+[33mcommit d4f21157889381e777f1226492003146cab90bd9[m
+Merge: bdd2ec3 4081307
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Thu Dec 10 11:35:45 2026 +0100
+
+    Merge branch 'modulo_3__asset_pipeline' of https://github.com/r-bat05/Progetto-AI-applicata into modulo_3__asset_pipeline
+
+[33mcommit 40813071845f0d7987a96c383a2a53f1739719e2[m
+Merge: d4ffcff 609bf84
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Thu Dec 10 11:12:46 2026 +0100
+
+    Merge branch 'main' of https://github.com/r-bat05/Progetto-AI-applicata into modulo_3__asset_pipeline
+
+[33mcommit bdd2ec3d1333f5d09e07b5dc9242b8b25aef0312[m
+Merge: d4ffcff 609bf84
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Thu Dec 10 11:08:17 2026 +0100
+
+    Merge branch 'main' into modulo_3__asset_pipeline
+
+[33mcommit 609bf8460baa279eb2a6098c0777aaae51c1dad8[m
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Thu Dec 10 11:07:17 2026 +0100
+
+    Aggiorna contracts, interfaces e llm_client
+
+[33mcommit d4ffcff3220b11d1e8e87062af6429fa9200929b[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Thu Dec 10 10:33:03 2026 +0100
+
+    creazione di due json che mostrano per qualche richieste dell'utente come cambiare i parametri per vedere le modifiche; uv run main.py
+
+[33mcommit c4b746d00cc9256b6897ecb4860264c8f62718d9[m
+Author: davimanse <125286260+davimanse@users.noreply.github.com>
+Date:   Wed Dec 9 15:50:08 2026 +0100
+
+    ReadME aggiornato2
+
+[33mcommit 6a84976acae3e783ce16a73e653a2009826f18f1[m
+Author: davimanse <125286260+davimanse@users.noreply.github.com>
+Date:   Wed Dec 9 15:46:17 2026 +0100
+
+    ReadME aggiornato
+
+[33mcommit c8a62385628f2acfb061d18ea6afdeefcecdc879[m
+Author: davide-monte <354096@studenti.unimore.it>
+Date:   Wed Dec 9 15:30:55 2026 +0100
+
+    Inizio progetto
+
+[33mcommit cb266fd2ca660e8a29d9547e9d5815e7d8f06dc2[m
+Author: r-bat05 <riccardo.ba05@gmail.com>
+Date:   Wed Dec 9 14:47:41 2026 +0100
+
+    Initial commit
