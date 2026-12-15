@@ -2,6 +2,7 @@
 
 Importare questo file e' leggero: torch viene caricato solo da get_device().
 """
+import os
 from pathlib import Path
 
 # Percorsi interni (assoluti: non dipendono dalla cartella di lancio)
@@ -67,6 +68,55 @@ INFERENCE_DEVICE = "cpu"
 MODEL_RESOLUTION = "1k"                        # risoluzione delle texture glTF
 MODELS_DIR = DATA_DIR / "models"               # glTF originali scaricati
 POLYHAVEN_GLB_DIR = CACHE_DIR / "polyhaven"    # .glb pronti
+
+# Generazione con TripoSR (passo 10)
+THIRD_PARTY_DIR = REPO_ROOT / "third_party"                    # repo clonate a mano (non su Git)
+TRIPOSR_DIR = Path(os.environ.get("TRIPOSR_DIR", THIRD_PARTY_DIR / "TripoSR"))
+GENERATED_GLB_DIR = CACHE_DIR / "triposr"                      # .glb pronti
+GENERATED_WORK_DIR = DATA_DIR / "generated"                    # intermedi: image.png, mesh_raw.ply, meta.json
+SCENE_OBJECTS_PATH = Path(__file__).resolve().parent / "scene_objects.txt"      # input: oggetti delle scene
+MISSING_OBJECTS_PATH = Path(__file__).resolve().parent / "missing_objects.txt"  # output di --filter-missing
+
+# Testo -> immagine (SD-Turbo)
+SD_MODEL_ID = "stabilityai/sd-turbo"
+SD_IMAGE_SIZE = 512
+SD_STEPS = 1
+SD_GUIDANCE = 0.0
+GEN_PROMPT_TEMPLATE = "a single {description}, full object, centered, front view, plain white background"
+
+# Immagine -> mesh (TripoSR)
+TRIPOSR_MODEL_ID = "stabilityai/TripoSR"
+TRIPOSR_CHUNK_SIZE = 8192
+TRIPOSR_MC_RESOLUTION = 256
+TRIPOSR_FOREGROUND_RATIO = 0.85
+TRIPOSR_YAW_DEG = 0.0            # correzione del fronte, da fissare dopo il controllo in Blender
+
+# Pulizia, pivot e scala della mesh
+MESH_MIN_COMPONENT_RATIO = 0.01  # frammenti sotto l'1% delle facce del pezzo principale vengono tolti
+GEN_PIVOT_TOLERANCE_M = 1e-3
+GEN_SIZE_TOLERANCE = 0.01
+DEFAULT_SIZE_M: tuple[str, float] = ("height", 0.5)
+
+# Dimensioni tipiche: parola chiave -> (misura, metri). "height" = altezza (asse Y),
+# "longest" = lato piu' lungo (per oggetti piatti o larghi).
+TYPICAL_SIZE_M: dict[str, tuple[str, float]] = {
+    **{key: ("height", meters) for key, meters in {
+        "desk lamp": 0.45, "floor lamp": 1.5, "lamp": 0.45,
+        "chair": 0.9, "armchair": 0.85, "office chair": 1.0, "stool": 0.45,
+        "sofa": 0.85, "couch": 0.85, "bed": 0.55,
+        "desk": 0.75, "table": 0.75, "side table": 0.5, "coffee table": 0.45,
+        "bookshelf": 1.8, "shelf": 1.2, "shelves": 1.2, "wardrobe": 2.0,
+        "cabinet": 0.9, "drawer": 0.8, "bean bag": 0.7,
+        "plant": 0.6, "vase": 0.35, "mug": 0.10, "cup": 0.10, "bottle": 0.28,
+        "monitor": 0.4, "laptop": 0.25, "books": 0.25, "book": 0.25,
+        "trash can": 0.5, "basket": 0.4, "candle": 0.12,
+    }.items()},
+    **{key: ("longest", meters) for key, meters in {
+        "rug": 2.0, "carpet": 2.0, "painting": 0.8, "picture frame": 0.3,
+        "poster": 0.7, "clock": 0.3, "mirror": 0.8, "keyboard": 0.45,
+        "pillow": 0.45, "cushion": 0.45,
+    }.items()},
+}
 
 
 def get_device() -> str:
