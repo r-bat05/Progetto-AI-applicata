@@ -416,7 +416,7 @@ def _new_rembg_session():
                            "(pip install rembg onnxruntime)")
     import rembg
 
-    return rembg.new_session()
+    return rembg.new_session(config.REMBG_MODEL_ID)
 
 
 def _preprocess(image: "Image.Image", rembg_session,

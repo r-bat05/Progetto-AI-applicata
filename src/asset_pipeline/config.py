@@ -84,6 +84,9 @@ SD_STEPS = 1
 SD_GUIDANCE = 0.0
 GEN_PROMPT_TEMPLATE = "a single {description}, full object, centered, front view, plain white background"
 
+# Rimozione dello sfondo (rembg): modello fissato, il predefinito cambia tra versioni
+REMBG_MODEL_ID = "u2net"
+
 # Immagine -> mesh (TripoSR)
 TRIPOSR_MODEL_ID = "stabilityai/TripoSR"
 TRIPOSR_CHUNK_SIZE = 8192
