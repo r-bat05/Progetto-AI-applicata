@@ -18,6 +18,7 @@ Uso (dalla radice del repository):
 """
 import argparse
 import hashlib
+import importlib.util
 import io
 import os
 import re
@@ -392,6 +393,58 @@ def _text_to_images(pipe, descriptions) -> tuple[dict[str, "Image.Image"], dict[
                 torch.cuda.empty_cache()
     return images, errors
 
+def _add_tsr_path() -> None:
+    """Rende importabile il pacchetto tsr della repo TripoSR (aggiunto una sola volta)."""
+    root = config.TRIPOSR_DIR.resolve()
+    if not (root / "tsr").is_dir():
+        raise RuntimeError(f"TripoSR non trovato in {root.as_posix()!a}: clona TripoSR in "
+                           "third_party/TripoSR (o imposta la variabile TRIPOSR_DIR)")
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+
+
+def _new_rembg_session():
+    """Sessione rembg: da creare una volta per batch (al primo uso scarica il modello).
+
+    I moduli si controllano prima dell'import: senza onnxruntime alcune versioni di
+    rembg chiudono il processo invece di sollevare ImportError.
+    """
+    missing = [name for name in ("rembg", "onnxruntime")
+               if importlib.util.find_spec(name) is None]
+    if missing:
+        raise RuntimeError(f"moduli mancanti: {', '.join(missing)} "
+                           "(pip install rembg onnxruntime)")
+    import rembg
+
+    return rembg.new_session()
+
+
+def _preprocess(image: "Image.Image", rembg_session,
+                out_path: Path | None = None) -> "Image.Image":
+    """Immagine di SD-Turbo -> input di TripoSR (stessi passaggi di run.py).
+
+    Rimuove lo sfondo, inquadra l'oggetto con TRIPOSR_FOREGROUND_RATIO e compone su
+    grigio 0.5. Se out_path e' dato salva il PNG. ValueError se rembg non trova nulla.
+    """
+    _add_tsr_path()
+    from PIL import Image
+    from tsr.utils import remove_background, resize_foreground
+
+    # convert("RGB") scarta un eventuale alpha: lo sfondo viene sempre ricalcolato
+    cutout = remove_background(image.convert("RGB"), rembg_session).convert("RGBA")
+    box = cutout.getchannel("A").getbbox()
+    if box is None or box[2] - box[0] < 2 or box[3] - box[1] < 2:
+        raise ValueError("rembg non ha trovato l'oggetto (nessun primo piano)")
+    framed = resize_foreground(cutout, config.TRIPOSR_FOREGROUND_RATIO)
+
+    rgba = np.asarray(framed, dtype=np.float32) / 255.0
+    alpha = rgba[:, :, 3:4]
+    rgb = rgba[:, :, :3] * alpha + (1.0 - alpha) * 0.5
+    result = Image.fromarray((rgb * 255.0).astype(np.uint8))
+    if out_path is not None:
+        _save_image(result, out_path)
+    return result
+
 # --- 5. API: from_text, generate_batch
 
 
@@ -568,7 +621,11 @@ def _run_from_mesh(mesh_arg: str, description: str) -> int:
     return 0
 
 def _run_image_only(descriptions: list[str]) -> int:
-    """Solo testo -> immagine: salva image.png per ciascuna descrizione (giudicare il prompt)."""
+    """Testo -> immagine -> sfondo rimosso: salva image.png e input.png.
+
+    Prima tutte le immagini, poi lo sfondo: se la seconda fase non parte (TripoSR o
+    rembg mancanti) le image.png restano comunque disponibili.
+    """
     try:
         _require_cuda()
         pipe = _load_sd()
@@ -580,9 +637,33 @@ def _run_image_only(descriptions: list[str]) -> int:
         return 1
     images, errors = _text_to_images(pipe, descriptions)
     for normalized in images:
+        # un input.png di un run precedente non corrisponderebbe alla nuova immagine
+        (work_dir(normalized) / "input.png").unlink(missing_ok=True)
         print(f"immagine  : {_display_path(work_dir(normalized) / 'image.png').as_posix()}")
-    print(f"\nImmagini: {len(images)} ok, {len(errors)} errori")
-    return 0 if images and not errors else 1
+    if not images:
+        print(f"\nImmagini: 0 ok, {len(errors)} errori")
+        return 1
+
+    try:
+        _add_tsr_path()
+        session = _new_rembg_session()
+    except Exception as exc:  # noqa: BLE001 - anche il download del modello puo' fallire
+        print(f"ERRORE sfondo non rimosso: {type(exc).__name__}: {exc}")
+        return 1
+
+    prepared, failed = 0, len(errors)
+    for normalized, image in images.items():
+        target = work_dir(normalized) / "input.png"
+        try:
+            _preprocess(image, session, target)
+        except Exception as exc:  # noqa: BLE001 - un errore per oggetto non ferma gli altri
+            failed += 1
+            print(f"ERRORE {normalized[:40]!a}: {type(exc).__name__}: {exc}")
+            continue
+        prepared += 1
+        print(f"input     : {_display_path(target).as_posix()}")
+    print(f"\nImmagini: {len(images)} ok, input: {prepared} ok, errori: {failed}")
+    return 0 if prepared and not failed else 1
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
@@ -599,7 +680,8 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--selftest", action="store_true",
                       help="controlli su orientamento, pulizia, scala e pivot (senza GPU)")
     mode.add_argument("--image-only", action="store_true",
-                      help="solo testo -> immagine (SD-Turbo, serve GPU CUDA): salva image.png")
+                      help="testo -> immagine -> sfondo rimosso (serve GPU CUDA e TripoSR): "
+                           "salva image.png e input.png")
     args = parser.parse_args(argv)
 
     if args.selftest:

@@ -124,14 +124,28 @@ REM elimina file di prova
 Remove-Item assets_cache\triposr\a_bean_bag_c646fcf2.glb
 Remove-Item prova_orient.glb
 
-REM Comandi di test locale e su Google Colab per generare asset con/senza GPU
+REM Comandi di test locale e su Google Colab per generare asset con/senza GPU (punto P8 del passo 10)
 REM comandi da lanciare in locale (senza GPU, deve stampare un errore pulito, senza traceback)
 uv run python -m src.asset_pipeline.generate --image-only "a bean bag"
 uv run python -m src.asset_pipeline.generate --selftest
 
-REM comandi da lanciare sul colab, prima di lanciare i comandi, impostare la GPU `Runtime > Cambia tipo di runtime > T4 GPU` 
+REM comandi da lanciare sul colab, uno per ogni cella, prima di lanciare i comandi, impostare la GPU `Runtime > Cambia tipo di runtime > T4 GPU` 
 REM (al termine dell'esecuzione, guarda a occhio data/asset_pipeline/generated/<chiave>/image.png, ci saranno 3 immagini generate)
 !git clone -b modulo_3__asset_pipeline https://github.com/r-bat05/Progetto-AI-applicata.git
 %cd Progetto-AI-applicata
 !pip install -q trimesh pillow numpy diffusers transformers accelerate
 !python -m src.asset_pipeline.generate --image-only "a bean bag" "a ceramic mug" "a wooden desk lamp"
+
+REM comandi da lanciare in locale (punto P9 del passo 10):
+REM esegue il self-test, controlla il caricamento dei moduli opzionali e genera un'immagine di prova;
+REM output atteso: selftest tutto OK, poi [], poi un ERRORE pulito sulla GPU CUDA, senza traceback.
+uv run python -m src.asset_pipeline.generate --selftest
+uv run python -c "import sys, src.asset_pipeline.generate; print([m for m in ('torch','diffusers','rembg','tsr') if m in sys.modules])"
+uv run python -m src.asset_pipeline.generate --image-only "a bean bag"
+
+REM comandi da lanciare su un file colab (un comando per ogni cella) con GPU (punto P9 del passo 10):
+!git clone -b modulo_3__asset_pipeline https://github.com/r-bat05/Progetto-AI-applicata.git
+%cd Progetto-AI-applicata
+!git clone https://github.com/VAST-AI-Research/TripoSR.git third_party/TripoSR
+!pip install -q trimesh omegaconf einops imageio rembg onnxruntime diffusers transformers accelerate
+!python -m src.asset_pipeline.generate --image-only "a bean bag" "a ceramic mug"
