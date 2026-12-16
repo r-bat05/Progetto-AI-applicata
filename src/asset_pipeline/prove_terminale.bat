@@ -1,3 +1,6 @@
+REM Prima riga in caso di doppio click accidentale sul file .bat, evita di avviare l'esecuzione dei comandi erroneamente
+exit /b
+
 REM Installazione dipendenze
 uv add torch open_clip_torch pillow numpy requests trimesh
 
@@ -181,3 +184,28 @@ REM mostra i modelli rembg gia' scaricati (se c'e' bria-rmbg, lo hanno usato i r
 !ls -lhR ~/.rembg ~/.u2net 2>/dev/null
 REM atteso: Immagini: 3 ok, input: 3 ok, errori: 0 ed exit code: 0
 !timeout -s ABRT 600 python -u -X faulthandler -m src.asset_pipeline.generate --image-only "a bean bag" "a ceramic mug" "a rubber plant in a pot"; echo "exit code: $?"
+
+REM Passi 11-12-13
+REM Comandi da lanciare in locale (senza GPU, deve stampare un errore pulito, senza traceback)
+uv run python -m src.asset_pipeline.generate --selftest
+uv run python -m src.asset_pipeline.generate "a never generated chair"
+
+REM Comandi da lanciare su un file colab (un blocco di comandi per ogni cella) con GPU (punto P9 del passo 10):
+!git clone -b modulo_3__asset_pipeline https://github.com/r-bat05/Progetto-AI-applicata.git
+%cd Progetto-AI-applicata
+!git clone https://github.com/VAST-AI-Research/TripoSR.git third_party/TripoSR
+REM ------------------------------------------------------------------------------
+!pip install -q trimesh omegaconf einops imageio rembg onnxruntime accelerate "transformers<5" "diffusers<0.40" "huggingface-hub<1.0"
+!pip install -q git+https://github.com/tatsy/torchmcubes.git
+REM Potrebbero dare errore, non è un problema, continuare con gli altri comandi.
+REM ------------------------------------------------------------------------------
+!pip install -q cmake ninja pybind11 scikit-build-core
+!pip install --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
+REM ------------------------------------------------------------------------------
+!python -m src.asset_pipeline.generate --raw-only "a bean bag"
+REM ------------------------------------------------------------------------------
+!python -m src.asset_pipeline.generate "a bean bag" "a ceramic mug" "a rubber plant in a pot"
+REM ------------------------------------------------------------------------------
+!cat data/asset_pipeline/generated/*/meta.json
+!zip -qr triposr_assets.zip assets_cache/triposr data/asset_pipeline/generated
+from google.colab import files; files.download("triposr_assets.zip")
