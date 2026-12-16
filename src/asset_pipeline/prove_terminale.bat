@@ -149,3 +149,35 @@ REM comandi da lanciare su un file colab (un comando per ogni cella) con GPU (pu
 !git clone https://github.com/VAST-AI-Research/TripoSR.git third_party/TripoSR
 !pip install -q trimesh omegaconf einops imageio rembg onnxruntime diffusers transformers accelerate
 !python -m src.asset_pipeline.generate --image-only "a bean bag" "a ceramic mug"
+
+
+REM comandi da lanciare nella stessa sessione colab, dopo --image-only (punto P9 del passo 10)
+REM mostra nel notebook tutte le immagini generate: incollare il codice in una nuova cella, NON va in nessun file del progetto
+REM atteso: in input.png l'oggetto e' intero, centrato e su sfondo grigio uniforme (controllare gambe, manici e parti sottili)
+from pathlib import Path
+from PIL import Image
+from IPython.display import display
+
+for p in sorted(Path("data/asset_pipeline/generated").glob("*/*.png")):
+    print(p)
+    display(Image.open(p).resize((256, 256)))
+
+
+REM diagnosi (OPZIONALE): solo se --image-only si blocca, si chiude con ^C o manca qualche input.png. Un comando per ogni cella
+REM elenca i file creati: ogni cartella deve contenere image.png e input.png
+!ls -lR data/asset_pipeline/generated
+REM mostra la RAM disponibile e rielabora un solo oggetto (sostituire la descrizione con quella che fallisce)
+REM dopo 10 minuti il processo viene fermato e faulthandler stampa il punto in cui si trovava
+REM exit code: 0 ok, 1 errore gestito (leggere ERRORE), 124 bloccato, 137 terminato dal sistema (probabile RAM), 139 crash di libreria
+!free -h
+!timeout -s ABRT 600 python -u -X faulthandler -m src.asset_pipeline.generate --image-only "a ceramic mug"; echo "exit code: $?"
+
+
+REM verifica della correzione di P9: modello rembg fissato a u2net (il predefinito delle nuove versioni, bria-rmbg, pesa circa 1 GB)
+REM PRIMA: aggiungere REMBG_MODEL_ID = "u2net" in config.py, usare rembg.new_session(config.REMBG_MODEL_ID) in generate.py, poi commit e push
+REM comandi su colab, un comando per ogni cella, nella cartella del progetto
+!git pull
+REM mostra i modelli rembg gia' scaricati (se c'e' bria-rmbg, lo hanno usato i run precedenti)
+!ls -lhR ~/.rembg ~/.u2net 2>/dev/null
+REM atteso: Immagini: 3 ok, input: 3 ok, errori: 0 ed exit code: 0
+!timeout -s ABRT 600 python -u -X faulthandler -m src.asset_pipeline.generate --image-only "a bean bag" "a ceramic mug" "a rubber plant in a pot"; echo "exit code: $?"
