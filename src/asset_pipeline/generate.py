@@ -15,15 +15,24 @@ Uso (dalla radice del repository):
     uv run python -m src.asset_pipeline.generate --from-mesh mesh_grezza.ply "a bean bag"
     uv run python -m src.asset_pipeline.generate --selftest
     uv run python -m src.asset_pipeline.generate --image-only "a bean bag"   (GPU: Colab)
+    uv run python -m src.asset_pipeline.generate --raw-only "a bean bag"     (GPU: Colab)
+    uv run python -m src.asset_pipeline.generate "a bean bag" "a ceramic mug"
+    uv run python -m src.asset_pipeline.generate --file oggetti.txt --force
+
+La generazione vera richiede una GPU; un asset gia' in cache si ottiene anche senza.
 """
 import argparse
+import gc
 import hashlib
+import importlib.metadata
 import importlib.util
 import io
+import json
 import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -358,12 +367,46 @@ def _save_image(image: "Image.Image", path: Path) -> None:
     _write_atomic(path, buffer.getvalue())
 
 
-def _text_to_images(pipe, descriptions) -> tuple[dict[str, "Image.Image"], dict[str, Exception]]:
+def _detach(exc: Exception) -> Exception:
+    """Stacca traceback ed eccezioni concatenate da un errore che verra' conservato.
+
+    Il traceback tiene vivi i frame, e quindi i tensori sulla GPU che referenziano:
+    senza questo, dopo un OutOfMemoryError la memoria non si libera.
+    """
+    exc.__context__ = None
+    exc.__cause__ = None
+    return exc.with_traceback(None)
+
+
+def _free_gpu() -> None:
+    """Restituisce la memoria GPU non piu' usata.
+
+    I riferimenti ai modelli vanno azzerati PRIMA dal chiamante (del / None).
+    """
+    gc.collect()
+    import torch
+
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+        torch.cuda.ipc_collect()
+
+
+def _log_vram(label: str) -> None:
+    """Stampa la VRAM occupata dai tensori di PyTorch."""
+    import torch
+
+    if torch.cuda.is_available():
+        print(f"VRAM      : {torch.cuda.memory_allocated() / 1024**3:.2f} GB ({label})")
+
+
+def _text_to_images(pipe, descriptions, timings: dict[str, float] | None = None
+                    ) -> tuple[dict[str, "Image.Image"], dict[str, Exception]]:
     """Descrizioni -> immagini con SD-Turbo; salva work_dir/image.png per ciascuna.
 
     Seed deterministico dalla chiave. Un'immagine fallita non ferma le altre: l'errore
     viene stampato e raccolto. Restituisce (immagini, errori), entrambi indicizzati
     dalla descrizione normalizzata (o dal testo originale se non e' normalizzabile).
+    Se timings e' dato, ci scrive i secondi impiegati per ogni immagine.
     """
     import torch
 
@@ -371,6 +414,7 @@ def _text_to_images(pipe, descriptions) -> tuple[dict[str, "Image.Image"], dict[
     errors: dict[str, Exception] = {}
     for text in dict.fromkeys(descriptions):          # senza duplicati, ordine mantenuto
         label = str(text)
+        out_of_memory = False
         try:
             normalized = normalize_description(text)
             label = normalized
@@ -378,20 +422,25 @@ def _text_to_images(pipe, descriptions) -> tuple[dict[str, "Image.Image"], dict[
                 continue
             seed = seed_from_key(make_key(normalized))
             generator = torch.Generator("cuda").manual_seed(seed)
+            start = time.perf_counter()
             image = pipe(prompt=build_prompt(normalized),
                          num_inference_steps=config.SD_STEPS,
                          guidance_scale=config.SD_GUIDANCE,
                          height=config.SD_IMAGE_SIZE,
                          width=config.SD_IMAGE_SIZE,
                          generator=generator).images[0]
+            if timings is not None:
+                timings[normalized] = time.perf_counter() - start
             _save_image(image, work_dir(normalized) / "image.png")
             images[normalized] = image
         except Exception as exc:  # noqa: BLE001 - un errore per oggetto non ferma il batch
-            errors[label] = exc
+            out_of_memory = isinstance(exc, torch.cuda.OutOfMemoryError)
             print(f"ERRORE {label[:40]!a}: {type(exc).__name__}: {exc}")
-            if isinstance(exc, torch.cuda.OutOfMemoryError):
-                torch.cuda.empty_cache()
+            errors[label] = _detach(exc)
+        if out_of_memory:        # fuori dall'except: qui il traceback non esiste piu'
+            _free_gpu()
     return images, errors
+
 
 def _add_tsr_path() -> None:
     """Rende importabile il pacchetto tsr della repo TripoSR (aggiunto una sola volta)."""
@@ -445,7 +494,189 @@ def _preprocess(image: "Image.Image", rembg_session,
         _save_image(result, out_path)
     return result
 
+
+def _require_backend() -> None:
+    """RuntimeError se manca qualcosa per generare: GPU, moduli, repo TripoSR.
+
+    Si controlla tutto PRIMA di caricare i modelli, per non scoprirlo dopo minuti.
+    """
+    _require_cuda()
+    modules = ("diffusers", "transformers", "huggingface_hub", "rembg", "onnxruntime",
+               "omegaconf", "einops", "imageio", "torchmcubes")
+    missing = [name for name in modules if importlib.util.find_spec(name) is None]
+    if missing:
+        raise RuntimeError(f"moduli mancanti: {', '.join(missing)} "
+                           "(vedi le celle di installazione per Colab)")
+    # TripoSR carica i pesi con load_state_dict: da transformers 5 i layer del ViT
+    # hanno altri nomi e il caricamento fallirebbe
+    version = importlib.metadata.version("transformers")
+    if int(version.split(".")[0]) >= 5:
+        raise RuntimeError(f"transformers {version} non e' compatibile con TripoSR: "
+                           'pip install "transformers<5" "diffusers<0.40" "huggingface-hub<1.0"')
+    _add_tsr_path()
+
+
+def _load_triposr():
+    """Carica TripoSR sulla GPU (da chiamare una volta per batch)."""
+    _add_tsr_path()
+    from tsr.system import TSR
+
+    model = TSR.from_pretrained(config.TRIPOSR_MODEL_ID,
+                                config_name="config.yaml", weight_name="model.ckpt")
+    model.renderer.set_chunk_size(config.TRIPOSR_CHUNK_SIZE)
+    model.to("cuda")
+    model.eval()
+    return model
+
+
+def _image_to_mesh(model, image: "Image.Image") -> trimesh.Trimesh:
+    """Immagine preparata -> mesh grezza (sistema TripoSR) con colori per vertice."""
+    import torch
+
+    with torch.no_grad():
+        scene_codes = model([image], device="cuda")
+        mesh = model.extract_mesh(scene_codes, True,     # True = colori per vertice
+                                  resolution=config.TRIPOSR_MC_RESOLUTION)[0]
+    if len(mesh.faces) == 0:
+        raise ValueError("TripoSR ha prodotto una mesh vuota")
+    return mesh
+
+
+def _write_meta(folder: Path, meta: dict) -> None:
+    """Salva meta.json (parametri e tempi della generazione) nella cartella di lavoro."""
+    _write_atomic(folder / "meta.json", json.dumps(meta, indent=2).encode("utf-8"))
+
+
+def _run_pipeline(descriptions: list[str], normalize: bool = True
+                  ) -> dict[str, Path | Exception]:
+    """Esegue le due fasi su descrizioni gia' normalizzate e senza duplicati.
+
+    Fase 1: tutte le immagini con SD-Turbo, poi il modello viene scaricato dalla GPU.
+    Fase 2: rembg -> TripoSR -> (se normalize) .glb; con normalize=False si ferma a
+    mesh_raw.ply. Gli errori del singolo oggetto finiscono nel risultato; quelli di
+    caricamento dei modelli si propagano, perche' riguardano tutto il batch.
+    """
+    _require_backend()
+    import torch
+
+    results: dict[str, Path | Exception] = {}
+    image_times: dict[str, float] = {}
+
+    # Fase 1: testo -> immagine
+    _log_vram("prima di SD-Turbo")
+    pipe = _load_sd()
+    _log_vram("SD-Turbo caricato")
+    images, image_errors = _text_to_images(pipe, descriptions, image_times)
+    results.update(image_errors)
+    del pipe
+    _free_gpu()
+    _log_vram("SD-Turbo scaricato")
+    if not images:
+        return results
+
+    # gli intermedi di un run precedente non corrispondono alla nuova immagine
+    for normalized in images:
+        for name in ("input.png", "mesh_raw.ply", "meta.json"):
+            (work_dir(normalized) / name).unlink(missing_ok=True)
+
+    # Fase 2: immagine -> mesh -> .glb
+    session = _new_rembg_session()
+    model = _load_triposr()
+    _log_vram("TripoSR caricato")
+    for normalized, image in images.items():
+        folder = work_dir(normalized)
+        out_of_memory = False
+        try:
+            torch.cuda.reset_peak_memory_stats()
+            start = time.perf_counter()
+            prepared = _preprocess(image, session, folder / "input.png")
+            rembg_done = time.perf_counter()
+            mesh = _image_to_mesh(model, prepared)
+            mesh_done = time.perf_counter()
+            raw_path = folder / "mesh_raw.ply"
+            _write_atomic(raw_path, mesh.export(file_type="ply"))
+
+            key = make_key(normalized)
+            meta = {
+                "description": normalized,
+                "prompt": build_prompt(normalized),
+                "seed": seed_from_key(key),
+                "t_image_s": round(image_times[normalized], 3),
+                "t_rembg_s": round(rembg_done - start, 3),
+                "t_triposr_s": round(mesh_done - rembg_done, 3),
+                "vram_peak_gb": round(torch.cuda.max_memory_allocated() / 1024**3, 3),
+                "raw_faces": int(len(mesh.faces)),
+            }
+            output = raw_path
+            if normalize:
+                output = generated_path(normalized)
+                before = time.perf_counter()
+                meta.update(normalize_mesh(mesh, normalized, output))
+                meta["t_normalize_s"] = round(time.perf_counter() - before, 3)
+            _write_meta(folder, meta)
+            results[normalized] = _display_path(output)
+            print(f"generato  : {_display_path(output).as_posix()} "
+                  f"(TripoSR {meta['t_triposr_s']:.1f} s, picco {meta['vram_peak_gb']:.2f} GB)")
+        except Exception as exc:  # noqa: BLE001 - un errore per oggetto non ferma il batch
+            out_of_memory = isinstance(exc, torch.cuda.OutOfMemoryError)
+            print(f"ERRORE {normalized[:40]!a}: {type(exc).__name__}: {exc}")
+            results[normalized] = _detach(exc)
+        if out_of_memory:
+            _free_gpu()
+
+    del model
+    _free_gpu()
+    _log_vram("TripoSR scaricato")
+    return results
+
+
 # --- 5. API: from_text, generate_batch
+
+def generate_batch(descriptions, force: bool = False) -> dict[str, Path | Exception]:
+    """Genera i .glb di piu' descrizioni caricando ogni modello una sola volta.
+
+    Restituisce {descrizione normalizzata: percorso relativo del .glb oppure
+    Exception}, nell'ordine di ingresso (una descrizione non valida ha come chiave
+    il testo originale). Le descrizioni gia' in cache vengono saltate, salvo force.
+    RuntimeError se serve generare e mancano GPU o dipendenze.
+    """
+    results: dict = {}
+    pending: list[str] = []
+    for text in descriptions:
+        try:
+            normalized = normalize_description(text)
+        except ValueError as exc:
+            results[str(text)] = _detach(exc)
+            continue
+        if normalized in results:                        # duplicato
+            continue
+        target = generated_path(normalized)
+        if target.is_file() and not force:
+            results[normalized] = _display_path(target)
+            print(f"in cache  : {results[normalized].as_posix()}")
+        else:
+            results[normalized] = None                   # tiene il posto nell'ordine
+            pending.append(normalized)
+    if pending:
+        results.update(_run_pipeline(pending))
+    return results
+
+
+def from_text(description: str, force: bool = False) -> Path:
+    """Descrizione -> percorso relativo del .glb (come convert.from_polyhaven).
+
+    Se il .glb e' in cache (e non force) risponde senza importare torch. Altrimenti
+    genera, e in caso di problemi solleva un'eccezione: il mock e' compito di
+    resolve_asset (passo 11).
+    """
+    normalized = normalize_description(description)
+    target = generated_path(normalized)
+    if target.is_file() and not force:
+        return _display_path(target)
+    outcome = generate_batch([normalized], force=force)[normalized]
+    if isinstance(outcome, Exception):
+        raise outcome
+    return outcome
 
 
 # --- 6. Strumenti: selftest, filter-missing
@@ -665,6 +896,38 @@ def _run_image_only(descriptions: list[str]) -> int:
     print(f"\nImmagini: {len(images)} ok, input: {prepared} ok, errori: {failed}")
     return 0 if prepared and not failed else 1
 
+def _read_descriptions(path_arg: str) -> list[str]:
+    """Una descrizione per riga; ignora le righe vuote e quelle che iniziano con #."""
+    # utf-8-sig: toglie il BOM che Blocco note e PowerShell possono aggiungere
+    lines = Path(path_arg).read_text(encoding="utf-8-sig").splitlines()
+    return [line.strip() for line in lines
+            if line.strip() and not line.strip().startswith("#")]
+
+
+def _print_outcomes(results: dict) -> int:
+    """Riepilogo di un batch; restituisce l'exit code."""
+    failed = {name: out for name, out in results.items() if isinstance(out, Exception)}
+    print()
+    for name, exc in failed.items():
+        print(f"ERRORE {name[:40]!a}: {type(exc).__name__}: {exc}")
+    print(f"Totale: {len(results) - len(failed)} ok, {len(failed)} errori")
+    return 0 if results and not failed else 1
+
+
+def _run_generate(descriptions: list[str], force: bool, raw_only: bool) -> int:
+    """Generazione completa (.glb) oppure solo mesh grezze (--raw-only)."""
+    try:
+        if raw_only:
+            valid = dict.fromkeys(normalize_description(text) for text in descriptions)
+            results = _run_pipeline(list(valid), normalize=False)
+        else:
+            results = generate_batch(descriptions, force=force)
+    except Exception as exc:  # noqa: BLE001 - GPU/moduli mancanti o download fallito
+        print(f"ERRORE {type(exc).__name__}: {exc}")
+        return 1
+    return _print_outcomes(results)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Generazione di asset 3D con TripoSR (passo 10).")
@@ -682,7 +945,25 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--image-only", action="store_true",
                       help="testo -> immagine -> sfondo rimosso (serve GPU CUDA e TripoSR): "
                            "salva image.png e input.png")
+    mode.add_argument("--raw-only", action="store_true",
+                      help="testo -> mesh_raw.ply senza normalizzazione (serve GPU CUDA)")
+    parser.add_argument("--file", metavar="PATH",
+                        help="file con una descrizione per riga (# per i commenti)")
+    parser.add_argument("--force", action="store_true",
+                        help="rigenera anche se il .glb e' gia' in cache")
     args = parser.parse_args(argv)
+
+    if args.force and (args.dry_run or args.orient_only or args.from_mesh
+                       or args.selftest or args.image_only or args.raw_only):
+        parser.error("--force vale solo per la generazione completa")
+    if args.file:
+        if args.orient_only or args.from_mesh or args.selftest:
+            parser.error("--file non si usa con --orient-only, --from-mesh e --selftest")
+        try:
+            args.descrizioni += _read_descriptions(args.file)
+        except (OSError, ValueError) as exc:          # ValueError: file non UTF-8
+            print(f"ERRORE lettura di {args.file!a}: {exc}")
+            return 1
 
     if args.selftest:
         if args.descrizioni:
@@ -704,11 +985,10 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--image-only richiede almeno una descrizione")
         return _run_image_only(args.descrizioni)
 
-    if not args.dry_run:
-        parser.error("per ora sono disponibili solo --dry-run, --orient-only, "
-                     "--from-mesh, --image-only e --selftest")
     if not args.descrizioni:
-        parser.error("indica almeno una descrizione")
+        parser.error("indica almeno una descrizione (come argomento o con --file)")
+    if not args.dry_run:
+        return _run_generate(args.descrizioni, args.force, args.raw_only)
 
     status = 0
     for text in args.descrizioni:
