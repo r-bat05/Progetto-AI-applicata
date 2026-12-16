@@ -47,7 +47,11 @@ src/asset_pipeline/
 ├── evaluate.py     # Recall@K, metriche, soglia
 ├── retrieve.py     # indice di embedding e ricerca
 ├── convert.py      # export e normalizzazione .glb
-├── generate.py     # testo -> immagine -> TripoSR
+├── generate.py     # testo -> immagine -> TripoSR: API e CLI
+├── generate_common.py    # chiavi, percorsi, prompt, dimensioni
+├── generate_mesh.py      # orientamento, pulizia, scala, pivot, export
+├── generate_gpu.py       # SD-Turbo, rembg, TripoSR, pipeline
+├── generate_selftest.py  # controlli senza GPU
 └── cache.py
 data/asset_pipeline/    # catalogo, miniature, pesi, indice (non su Git)
 assets_cache/           # .glb pronti (non su Git)

@@ -11,7 +11,7 @@ Uso: allegarlo nelle chat di esecuzione. Un blocco (A-D) per chat; dentro un blo
 - Stile del repo: docstring di modulo in italiano con "Uso (dalla radice del repository)", `from src.asset_pipeline import config`, import assoluti, `uv run python -m src.asset_pipeline.<modulo>`, apostrofo come `e'` nelle stringhe (console Windows), nessun carattere non ASCII nei `print`.
 - Per OGNI punto: oltre al codice completo, consegnare la **soluzione temporanea** indicata, cosi' se la chat si interrompe il punto e' gia' utilizzabile.
 - Non modificare: `src/contracts.py`, `src/interfaces.py`, `src/llm_client.py`, `pyproject.toml`, `convert.py`, cartelle degli altri moduli.
-- `generate.py` NON deve importare: `contracts`, `api`, `retrieve`, `download`, `convert`, `torch`, `diffusers`, `rembg`, `tsr` a livello di modulo (solo dentro le funzioni). Top-level ammessi: stdlib, `numpy`, `trimesh`, `config`.
+- I moduli `generate*.py` NON devono importare: `contracts`, `api`, `retrieve`, `download`, `convert`, `torch`, `diffusers`, `rembg`, `tsr` a livello di modulo (solo dentro le funzioni). Top-level ammessi: stdlib, `numpy`, `trimesh`, `config` e gli altri `generate_*`. Gli helper non importano mai `generate.py`.
 
 ## 1. Stato di partenza (da `ls -r`)
 
@@ -30,28 +30,26 @@ Uso: allegarlo nelle chat di esecuzione. Un blocco (A-D) per chat; dentro un blo
 
 - Due ambienti: generazione GPU su Colab T4 (o WSL/PC NVIDIA con venv separato); tutto il resto nell'ambiente uv. TripoSR NON si installa in uv (pin `trimesh==4.0.5`, `Pillow==10.1.0`, `transformers==4.35.0`; `torchmcubes` da compilare).
 - TripoSR usato via API Python (`tsr.system.TSR`), non via `run.py`.
-- Un solo file `generate.py` con import pesanti lazy.
+- `generate.py` (API e CLI) piu' quattro helper `generate_*.py`, con import pesanti lazy (sezione 3).
 - Prompt con "front view" (non "three-quarter view"): configurabile in `config.py`.
 - Output finale: `assets_cache/triposr/<chiave>.glb`; intermedi in `data/asset_pipeline/generated/<chiave>/`.
 - `assets_cache/` resta in `.gitignore`: gli asset pre-generati si condividono con zip su Drive.
 - `from_text` sollevera' eccezioni: il fallback sul mock e' del passo 11 (`resolve_asset`).
 - Senza GPU: `from_text` serve solo dalla cache; la cache va preparata in anticipo (pre-generazione, P13).
 
-## 3. Layout di `src/asset_pipeline/generate.py`
+## 3. Layout dei moduli `generate*.py`
 
-Sezioni con questi marcatori esatti (servono per inserire gli spezzoni):
+| File | Contenuto | Dipende da |
+|---|---|---|
+| `generate.py` | `generate_batch`, `from_text`, CLI | tutti gli helper |
+| `generate_common.py` | chiavi, percorsi, prompt, seed, scrittura atomica, `size_for` | solo `config` |
+| `generate_mesh.py` | orientamento, pulizia, scala, pivot, controllo, export (solo CPU) | common |
+| `generate_gpu.py` | SD-Turbo, rembg, TripoSR, pipeline a due fasi | common, mesh |
+| `generate_selftest.py` | selftest | common, mesh |
 
-```
-"""docstring + Uso"""
-imports
-# --- 1. Chiavi, percorsi, prompt
-# --- 2. Dimensioni tipiche
-# --- 3. Normalizzazione della mesh (solo CPU)
-# --- 4. Backend GPU: SD-Turbo, rembg, TripoSR
-# --- 5. API: from_text, generate_batch
-# --- 6. Strumenti: selftest, filter-missing
-# --- 7. CLI
-```
+Corrispondenza con le sezioni citate in P1-P12: 1 e 2 -> `generate_common.py`; 3 -> `generate_mesh.py`; 4 -> `generate_gpu.py`; 5 e 7 -> `generate.py`; 6 -> `generate_selftest.py`.
+
+Regole: gli helper non importano mai `generate.py` (import circolare); le librerie pesanti si importano solo dentro le funzioni; `from_text` e `generated_path` restano importabili da `generate`.
 
 ## 4. Blocchi di consegna
 
@@ -265,11 +263,12 @@ L'ultima deve sollevare `RuntimeError` con messaggio chiaro, senza crash di impo
 
 ## BLOCCO D
 
-### P13 - Pre-generazione degli oggetti mancanti (sezione 6 + Colab)
+### P13 - Pre-generazione degli oggetti mancanti (`generate.py` + Colab)
 
 **Da fare**
 - File `src/asset_pipeline/scene_objects.txt` (tracciato in Git): una descrizione inglese per riga, `#` per i commenti; l'utente lo riempie con gli oggetti delle 30 scene (dal benchmark del Membro 4 o a mano). Consegnare una versione iniziale con 10-15 esempi plausibili (scrivania, lampada, tappeto, pouf, tazza, pianta, ecc.).
 - `filter_missing(input_path, output_path) -> list[str]` + CLI `--filter-missing [FILE]` (default `config.SCENE_OBJECTS_PATH`): per ogni descrizione `retrieve.search(desc, k=1)[0]` (import lazy), confronto con `config.THRESHOLD` (errore chiaro se `None`); stampa tabella `descrizione | asset piu' vicino | score | Poly Haven / TripoSR`; scrive su `config.MISSING_OBJECTS_PATH` solo quelle sotto soglia; stampa quante sono gia' in cache.
+- Posizione: `generate.py`, nuova sezione `# --- Strumenti: filter-missing` subito prima della CLI (`retrieve` importato solo dentro la funzione). Gli helper non cambiano.
 - Celle Colab da consegnare (testo pronto da incollare):
   1. `!git clone -b modulo_3__asset_pipeline https://github.com/r-bat05/Progetto-AI-applicata.git` + `%cd Progetto-AI-applicata`
   2. `!git clone https://github.com/VAST-AI-Research/TripoSR.git third_party/TripoSR`
@@ -298,10 +297,10 @@ poi Colab, poi di nuovo in locale `from_text` su ogni riga di `missing_objects.t
 **Da fare (Claude), in base al report dell'utente**
 - Fronte sfasato: consegnare il nuovo `TRIPOSR_YAW_DEG` (spezzone `config.py`) e, se serve, un'ulteriore voce nella tabella per oggetti simmetrici.
 - Fronte instabile tra oggetti: confronto "front view" vs "three-quarter view" (cambio di `GEN_PROMPT_TEMPLATE`) e relativo spezzone.
-- Colori invisibili in Blender: consegnare la correzione di export (materiale PBR bianco esplicito in `normalize_mesh`) oppure la variante con texture (`--bake-texture` di TripoSR, richiede `xatlas` e `moderngl`).
+- Colori invisibili in Blender: consegnare la correzione di export (materiale PBR bianco esplicito in `normalize_mesh`, file `generate_mesh.py`) oppure la variante con texture (`--bake-texture` di TripoSR, richiede `xatlas` e `moderngl`).
 - Dimensioni errate: correzione dei valori in `TYPICAL_SIZE_M`.
 
-**Soluzione temporanea da consegnare**: ogni correzione come spezzone isolato con posizione precisa (`config.py` o sezione di `generate.py`), applicabile senza rigenerare tutto il file; dopo la correzione: `--force` sui `.glb` interessati.
+**Soluzione temporanea da consegnare**: ogni correzione come spezzone isolato con posizione precisa (`config.py` o il file `generate*.py` interessato), applicabile senza rigenerare tutto il file; dopo la correzione: `--force` sui `.glb` interessati.
 
 ### P15 - Documentazione e consegna del passo
 
@@ -328,4 +327,4 @@ poi Colab, poi di nuovo in locale `from_text` su ogni riga di `missing_objects.t
 - [ ] `missing_objects.txt` prodotto da `--filter-missing`; tutti gli oggetti pre-generati
 - [ ] Controllo in Blender di 3 asset (fronte, scala, colori)
 - [ ] `prove_terminale.bat`, scaletta e `cose_da_sistemare_altri_moduli.md` aggiornati
-- [ ] Commit: `generate.py`, `config.py`, `.gitignore`, `scene_objects.txt`, `missing_objects.txt`, `prove_terminale.bat`, `modulo3_scaletta.md`, `cose_da_sistemare_altri_moduli.md`
+- [ ] Commit: `generate.py`, `generate_common.py`, `generate_mesh.py`, `generate_gpu.py`, `generate_selftest.py`, `config.py`, `.gitignore`, `scene_objects.txt`, `missing_objects.txt`, `prove_terminale.bat`, `modulo3_scaletta.md`, `cose_da_sistemare_altri_moduli.md`

@@ -1,0 +1,140 @@
+"""Modulo 3 - Passo 10: controlli senza GPU su normalizzazione e dimensioni.
+
+Scrive solo in una cartella temporanea.
+
+Uso (dalla radice del repository):
+    uv run python -m src.asset_pipeline.generate --selftest
+"""
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import trimesh
+
+from src.asset_pipeline import config
+from src.asset_pipeline.generate_common import size_for
+from src.asset_pipeline.generate_mesh import (_check_glb, _clean, _measure, _orient,
+                                              _scale_to_target, _scene_bounds,
+                                              normalize_mesh)
+
+
+# Estensioni (x, y, z) del corpo della mesh sintetica, senza il frammento
+_SYNTH_BODY_EXTENTS = (0.4, 0.7, 1.2)
+
+
+def _synthetic_raw_mesh() -> tuple[trimesh.Trimesh, int]:
+    """Mesh sintetica nel sistema TripoSR (Z-up): asimmetrica, fuori dall'origine.
+
+    Corpo: parallelepipedo 0.4 x 0.7 x 1.2 (x, y, z), suddiviso 4 volte (3072 facce),
+    centrato in (5, -3, 2). Piu' un cubetto staccato di 12 facce (0,4% del corpo,
+    sotto la soglia MESH_MIN_COMPONENT_RATIO) che _clean deve eliminare.
+    Restituisce (mesh, facce del corpo).
+    """
+    body = trimesh.creation.box(extents=_SYNTH_BODY_EXTENTS)
+    for _ in range(4):
+        body = body.subdivide()
+    body.apply_translation((5.0, -3.0, 2.0))
+    fragment = trimesh.creation.box(extents=(0.02, 0.02, 0.02))
+    fragment.apply_translation((9.0, 8.0, 7.0))
+    return trimesh.util.concatenate([body, fragment]), int(len(body.faces))
+
+
+def selftest() -> bool:
+    """Controlli senza GPU su orientamento, pulizia, scala, pivot ed export.
+
+    Scrive solo in una cartella temporanea. Restituisce True se tutto e' OK.
+    """
+    results: list[bool] = []
+
+    def check(label: str, ok: bool, detail: str = "") -> None:
+        results.append(bool(ok))
+        suffix = f"  [{detail}]" if detail else ""
+        print(f"{'OK    ' if ok else 'ERRORE'} {label}{suffix}")
+
+    try:
+        raw, body_faces = _synthetic_raw_mesh()
+        raw_extents = np.asarray(raw.extents, dtype=float)       # x, y, z grezzi
+        bounds_before = np.array(raw.bounds)
+        description = "a desk lamp"
+
+        # Orientamento
+        oriented = _orient(raw)
+        o_ext = np.asarray(oriented.extents, dtype=float)
+        check("orientamento: estensione Y = estensione Z grezza",
+              np.isclose(o_ext[1], raw_extents[2], atol=1e-9),
+              f"{o_ext[1]:.4f} vs {raw_extents[2]:.4f}")
+        if config.TRIPOSR_YAW_DEG == 0:
+            check("orientamento: X = Y grezza, Z = X grezza",
+                  np.allclose(o_ext, [raw_extents[1], raw_extents[2], raw_extents[0]], atol=1e-9),
+                  f"{o_ext.round(4).tolist()}")
+        else:
+            print("SALTATO orientamento X/Z: TRIPOSR_YAW_DEG diverso da 0")
+        check("orientamento: mesh in ingresso non modificata",
+              np.allclose(raw.bounds, bounds_before))
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            out = Path(tmp) / "selftest.glb"
+            info = normalize_mesh(raw, description, out)
+            data = out.read_bytes()
+            low, high = _scene_bounds(data)
+            extents = high - low
+
+            # Scala
+            mode, meters = size_for(description)
+            check(f"misura finale = tabella ({mode} {meters:g} m)",
+                  abs(_measure(extents, mode) - meters) < 1e-4,
+                  f"{_measure(extents, mode):.5f}")
+            # Pivot
+            check("base a Y=0", abs(low[1]) < 1e-4, f"{low[1]:.6f}")
+            check("centro X/Z = 0",
+                  abs((low[0] + high[0]) / 2) < 1e-4 and abs((low[2] + high[2]) / 2) < 1e-4,
+                  f"{(low[0] + high[0]) / 2:.6f}, {(low[2] + high[2]) / 2:.6f}")
+            # Pulizia
+            check("frammento staccato rimosso", info["faces"] == body_faces,
+                  f"facce {info['faces']} vs corpo {body_faces}")
+            # Estensioni complete del .glb riaperto
+            # Attese calcolate sul corpo: il frammento e' stato tolto da _clean
+            body = np.asarray(_SYNTH_BODY_EXTENTS, dtype=float)
+            measure_body = float(body[2]) if mode == "height" else float(body.max())
+            expected = np.array([body[1], body[2], body[0]]) * (meters / measure_body)
+            axes = slice(None) if config.TRIPOSR_YAW_DEG == 0 else slice(1, 2)
+            check(".glb riaperto: estensioni attese",
+                  np.allclose(extents[axes], expected[axes], atol=1e-4),
+                  f"{extents.round(4).tolist()} vs {expected.round(4).tolist()}")
+            # Determinismo / sovrascrittura
+            normalize_mesh(raw, description, out)
+            check("secondo run (sovrascrittura) identico", out.read_bytes() == data)
+
+            # Modo "longest"
+            rug_mode, rug_m = size_for("a wool rug")
+            out_rug = Path(tmp) / "selftest_rug.glb"
+            normalize_mesh(raw, "a wool rug", out_rug)
+            low_r, high_r = _scene_bounds(out_rug.read_bytes())
+            check(f"misura finale = tabella (rug: {rug_mode} {rug_m:g} m)",
+                  abs(_measure(high_r - low_r, rug_mode) - rug_m) < 1e-4,
+                  f"{_measure(high_r - low_r, rug_mode):.5f}")
+
+        # Il controllo deve rifiutare un .glb non centrato
+        scaled, target = _scale_to_target(_orient(_clean(raw)), description)
+        try:
+            _check_glb(scaled.export(file_type="glb"), target)
+            rejected = False
+        except ValueError:
+            rejected = True
+        check("_check_glb rifiuta un pivot sbagliato", rejected)
+
+        # size_for
+        cases = [("floor lamp", config.TYPICAL_SIZE_M["floor lamp"]),
+                 ("a side table", config.TYPICAL_SIZE_M["side table"]),
+                 ("a wool rug", config.TYPICAL_SIZE_M["rug"]),
+                 ("a strange gadget", config.DEFAULT_SIZE_M)]
+        for text, wanted in cases:
+            got = size_for(text)
+            check(f"size_for({text!a})", got == wanted, f"{got[0]} {got[1]:g}")
+    except Exception as exc:  # errore imprevisto: il selftest fallisce, non crasha
+        print(f"ERRORE imprevisto: {type(exc).__name__}: {exc}")
+        return False
+
+    errors = results.count(False)
+    print(f"\nSelftest: {len(results)} controlli, {errors} errori")
+    return errors == 0

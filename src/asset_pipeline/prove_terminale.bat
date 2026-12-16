@@ -97,7 +97,7 @@ REM input non modificato: facce 3084
 REM scala: ('height', 0.5) [0.25, 0.5, 0.25]
 uv run python -c "
 import numpy as np, trimesh
-from src.asset_pipeline import generate as g
+from src.asset_pipeline import generate_mesh as g
 big = trimesh.creation.box(extents=(1, 2, 1))
 for _ in range(4):
     big = big.subdivide()
