@@ -82,7 +82,7 @@ SD_MODEL_ID = "stabilityai/sd-turbo"
 SD_IMAGE_SIZE = 512
 SD_STEPS = 1
 SD_GUIDANCE = 0.0
-GEN_PROMPT_TEMPLATE = "a single {description}, full object, centered, front view, plain white background"
+GEN_PROMPT_TEMPLATE = "a single {description}, full object, centered, front view, eye level, plain white background"
 
 # Rimozione dello sfondo (rembg): modello fissato, il predefinito cambia tra versioni
 REMBG_MODEL_ID = "u2net"
@@ -92,7 +92,7 @@ TRIPOSR_MODEL_ID = "stabilityai/TripoSR"
 TRIPOSR_CHUNK_SIZE = 8192
 TRIPOSR_MC_RESOLUTION = 256
 TRIPOSR_FOREGROUND_RATIO = 0.85
-TRIPOSR_YAW_DEG = 0.0            # correzione del fronte, da fissare dopo il controllo in Blender
+TRIPOSR_YAW_DEG = 180.0          # fronte ruotato di 180 gradi (controllo in Blender su school_backpack)
 
 # Pulizia, pivot e scala della mesh
 MESH_MIN_COMPONENT_RATIO = 0.01  # frammenti sotto l'1% delle facce del pezzo principale vengono tolti
@@ -109,7 +109,7 @@ TYPICAL_SIZE_M: dict[str, tuple[str, float]] = {
         "sofa": 0.85, "couch": 0.85, "bed": 0.55,
         "desk": 0.75, "table": 0.75, "side table": 0.5, "coffee table": 0.45,
         "bookshelf": 1.8, "shelf": 1.2, "shelves": 1.2, "wardrobe": 2.0,
-        "cabinet": 0.9, "drawer": 0.8, "bean bag": 0.7,
+        "cabinet": 0.9, "drawer": 0.8, "bean bag": 0.7, "backpack": 0.45,
         "plant": 0.6, "vase": 0.35, "mug": 0.10, "cup": 0.10, "bottle": 0.28,
         "monitor": 0.4, "laptop": 0.25, "books": 0.25, "book": 0.25,
         "trash can": 0.5, "basket": 0.4, "candle": 0.12,

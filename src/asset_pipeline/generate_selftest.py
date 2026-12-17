@@ -63,12 +63,12 @@ def selftest() -> bool:
         check("orientamento: estensione Y = estensione Z grezza",
               np.isclose(o_ext[1], raw_extents[2], atol=1e-9),
               f"{o_ext[1]:.4f} vs {raw_extents[2]:.4f}")
-        if config.TRIPOSR_YAW_DEG == 0:
+        if config.TRIPOSR_YAW_DEG % 180 == 0:
             check("orientamento: X = Y grezza, Z = X grezza",
                   np.allclose(o_ext, [raw_extents[1], raw_extents[2], raw_extents[0]], atol=1e-9),
                   f"{o_ext.round(4).tolist()}")
         else:
-            print("SALTATO orientamento X/Z: TRIPOSR_YAW_DEG diverso da 0")
+            print("SALTATO orientamento X/Z: TRIPOSR_YAW_DEG non multiplo di 180")
         check("orientamento: mesh in ingresso non modificata",
               np.allclose(raw.bounds, bounds_before))
 
@@ -97,7 +97,7 @@ def selftest() -> bool:
             body = np.asarray(_SYNTH_BODY_EXTENTS, dtype=float)
             measure_body = float(body[2]) if mode == "height" else float(body.max())
             expected = np.array([body[1], body[2], body[0]]) * (meters / measure_body)
-            axes = slice(None) if config.TRIPOSR_YAW_DEG == 0 else slice(1, 2)
+            axes = slice(None) if config.TRIPOSR_YAW_DEG % 180 == 0 else slice(1, 2)
             check(".glb riaperto: estensioni attese",
                   np.allclose(extents[axes], expected[axes], atol=1e-4),
                   f"{extents.round(4).tolist()} vs {expected.round(4).tolist()}")

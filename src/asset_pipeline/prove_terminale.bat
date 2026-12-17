@@ -238,3 +238,19 @@ from google.colab import files; files.download("triposr_assets.zip")
 REM Di nuovo in locale, dopo aver inserito la .zip nella radice del progetto
 Expand-Archive triposr_assets.zip -DestinationPath . -Force
 uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\missing_objects.txt
+
+
+REM Punti P14-P15 - Passo 10 - modulo 3
+REM Controllo in Blender e correzioni: dopo aver cambiato TRIPOSR_YAW_DEG o TYPICAL_SIZE_M si ricalcolano i .glb dalle mesh grezze (mesh_raw.ply), senza GPU e senza rigenerare
+REM Atteso: una riga assets_cache/triposr/<chiave>.glb per ogni meta.json (8 con i dati attuali)
+uv run python -c "import glob, json; from pathlib import Path; from src.asset_pipeline.generate import from_raw_mesh; [print(from_raw_mesh(Path(p).parent / 'mesh_raw.ply', json.load(open(p))['description']).as_posix()) for p in glob.glob('data/asset_pipeline/generated/*/meta.json')]"
+REM Pivot di ogni .glb. Atteso: min Y = 0, centro X/Z = 0, altezza = valore della tabella
+uv run python -c "import glob, trimesh; [print(p, trimesh.load(p, force='scene').bounds.round(3).tolist()) for p in glob.glob('assets_cache/triposr/*.glb')]"
+REM Controlli senza GPU. Atteso: selftest 0 errori
+uv run python -m src.asset_pipeline.generate --selftest
+REM Dalla cache, senza torch. Atteso: assets_cache/triposr/bean_bag_ebf69b7f.glb
+uv run python -c "import sys; from src.asset_pipeline.generate import from_text; print(from_text('bean bag').as_posix()); print([m for m in ('torch','diffusers','rembg','tsr') if m in sys.modules])"
+REM Senza cache e senza GPU. Atteso: RuntimeError con messaggio chiaro (GPU CUDA mancante), non un crash di import
+uv run python -c "from src.asset_pipeline.generate import from_text; from_text('a never generated chair')"
+REM Tempi e VRAM dei meta.json. Atteso: oggetti 8, medie t_image_s 0.65, t_rembg_s 1.42, t_triposr_s 3.65, t_normalize_s 0.48, vram_peak_gb 4.15
+uv run python -c "import json,glob,statistics as s; m=[json.load(open(p)) for p in glob.glob('data/asset_pipeline/generated/*/meta.json')]; print('oggetti', len(m)); [print(k, 'media', round(s.mean(x[k] for x in m if k in x),2), 'max', max(x[k] for x in m if k in x)) for k in ('t_image_s','t_rembg_s','t_triposr_s','t_normalize_s','vram_peak_gb')]"

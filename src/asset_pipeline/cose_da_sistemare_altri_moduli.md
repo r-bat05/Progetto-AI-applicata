@@ -18,3 +18,7 @@ python
                relations=[SpatialRelation(relation="left_of", target_id="desk_01")])])
 
 È un file del Membro 2: segnalaglielo. Nel branch feature/moduloB lo stub è già stato sostituito.
+
+---
+
+Per il Membro 1: i `.glb` generati da TripoSR (`assets_cache/triposr/`) sono in metri, Y-up nel file, con base a Y=0, origine al centro della base e fronte verso +Z (in Blender, dopo l'import, il fronte è su -Y). Come quelli di Poly Haven, non vanno ridimensionati: l'altezza è già quella tipica dell'oggetto, quindi vale la stessa correzione di `load_and_normalize_glb` (solo `scale_factor`). Differenza importante: non hanno texture ma **colori per vertice**. In Blender si vedono in Material Preview; se il worker sostituisce o azzera i materiali degli oggetti importati, i colori spariscono, quindi il materiale non va sovrascritto. Il lato non visibile è ricostruito a stima e può avere piccoli difetti.
