@@ -229,7 +229,70 @@ Attesi: `floor lamp` 1.5 height, `side table` 0.5 height (non `table`), `rug` 2.
 - `_load_triposr()`: `TSR.from_pretrained(config.TRIPOSR_MODEL_ID, config_name="config.yaml", weight_name="model.ckpt")`, `model.renderer.set_chunk_size(config.TRIPOSR_CHUNK_SIZE)`, `.to("cuda")`.
 - `_image_to_mesh(model, image) -> trimesh.Trimesh`: `with torch.no_grad(): scene_codes = model([image], device="cuda")`; `model.extract_mesh(scene_codes, True, resolution=config.TRIPOSR_MC_RESOLUTION)[0]` (colori per vertice).
 - Salva la mesh grezza in `work_dir/mesh_raw.ply`.
-- `meta.json` in `work_dir`: descrizione, prompt, seed, modo/metri, durate (`t_image_s`, `t_triposr_s`, `t_normalize_s`), facce, estensioni finali.
+- `meta.json` in `work_dir`: descrizione, prompt, seed, modo/metri, durate (`t_image_s`, `t_triposr_s`, `t_normalize_s`), facce, estensioni finali. Contenuto:
+
+```json
+{
+  "description": "a bean bag",
+  "prompt": "a single bean bag, full object, centered, front view, plain white background",
+  "seed": 3326541042,
+  "t_image_s": 1.289,
+  "t_rembg_s": 1.929,
+  "t_triposr_s": 3.932,
+  "vram_peak_gb": 4.145,
+  "raw_faces": 150563,
+  "size_mode": "height",
+  "size_m": 0.7,
+  "extents_m": [
+    0.722828,
+    0.7,
+    0.429636
+  ],
+  "faces": 150563,
+  "t_normalize_s": 0.337
+}
+==> data/asset_pipeline/generated/a_ceramic_mug_02e1f73b/meta.json <==
+{
+  "description": "a ceramic mug",
+  "prompt": "a single ceramic mug, full object, centered, front view, plain white background",
+  "seed": 48363323,
+  "t_image_s": 0.261,
+  "t_rembg_s": 1.463,
+  "t_triposr_s": 3.25,
+  "vram_peak_gb": 4.147,
+  "raw_faces": 211512,
+  "size_mode": "height",
+  "size_m": 0.1,
+  "extents_m": [
+    0.093486,
+    0.1,
+    0.093606
+  ],
+  "faces": 211112,
+  "t_normalize_s": 0.472
+}
+==> data/asset_pipeline/generated/a_rubber_plant_in_a_pot_8b7cd762/meta.json <==
+{
+  "description": "a rubber plant in a pot",
+  "prompt": "a single rubber plant in a pot, full object, centered, front view, plain white background",
+  "seed": 2340214626,
+  "t_image_s": 0.264,
+  "t_rembg_s": 1.335,
+  "t_triposr_s": 4.395,
+  "vram_peak_gb": 4.148,
+  "raw_faces": 239632,
+  "size_mode": "height",
+  "size_m": 0.6,
+  "extents_m": [
+    0.562794,
+    0.6,
+    0.528519
+  ],
+  "faces": 237517,
+  "t_normalize_s": 0.508
+}
+```
+
 
 **Soluzione temporanea da consegnare**: sezione 4c di `generate.py` + CLI `--raw-only "descrizione"` (SD -> rembg -> TripoSR -> `mesh_raw.ply`, senza normalizzazione), per scaricare da Colab le mesh grezze e provarle in locale con `--from-mesh`.
 
