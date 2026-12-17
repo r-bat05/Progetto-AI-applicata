@@ -1,0 +1,6 @@
+# Generato da generate --filter-missing
+office chair
+bean bag
+ceramic mug
+computer keyboard
+school backpack

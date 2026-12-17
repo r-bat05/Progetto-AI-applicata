@@ -1,0 +1,16 @@
+# Oggetti delle scene: uno per riga, in inglese, senza posizioni ne' relazioni.
+# Scrivili come li produrra' lo scene graph (es. "wooden desk", senza articolo).
+wooden desk
+office chair
+vintage brass desk lamp
+wooden bookshelf
+potted plant
+wall clock
+wool rug
+bean bag
+ceramic mug
+laptop
+computer monitor
+computer keyboard
+stack of books
+school backpack

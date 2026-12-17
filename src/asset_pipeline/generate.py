@@ -1,6 +1,7 @@
 """Modulo 3 - Passo 10: generazione di asset con TripoSR (testo -> immagine -> mesh -> .glb).
 
-Questo file contiene l'API (from_text, generate_batch) e la riga di comando.
+Questo file contiene l'API (from_text, generate_batch), lo strumento filter_missing
+e la riga di comando.
 Il resto e' nei moduli helper, che non importano mai generate:
     generate_common.py    chiavi, percorsi, prompt, scrittura atomica, dimensioni
     generate_mesh.py      orientamento, pulizia, scala, pivot, export (solo CPU)
@@ -16,6 +17,7 @@ Uso (dalla radice del repository):
     uv run python -m src.asset_pipeline.generate --orient-only mesh_grezza.ply prova_orient.glb
     uv run python -m src.asset_pipeline.generate --from-mesh mesh_grezza.ply "a bean bag"
     uv run python -m src.asset_pipeline.generate --selftest
+    uv run python -m src.asset_pipeline.generate --filter-missing   (serve l'indice CLIP)
     uv run python -m src.asset_pipeline.generate --image-only "a bean bag"   (GPU: Colab)
     uv run python -m src.asset_pipeline.generate --raw-only "a bean bag"     (GPU: Colab)
     uv run python -m src.asset_pipeline.generate "a bean bag" "a ceramic mug"
@@ -29,6 +31,7 @@ from pathlib import Path
 
 import trimesh
 
+from src.asset_pipeline import config
 from src.asset_pipeline.generate_common import (_display_path, _relative, _write_atomic,
                                                 build_prompt, generated_path, make_key,
                                                 normalize_description, seed_from_key,
@@ -42,7 +45,7 @@ from src.asset_pipeline.generate_mesh import (_from_raw_mesh_info, _orient, from
 from src.asset_pipeline.generate_selftest import selftest
 
 # Nomi pubblici: chi importava da generate continua a funzionare
-__all__ = ["build_prompt", "from_raw_mesh", "from_text", "generate_batch", "generated_path",
+__all__ = ["build_prompt", "filter_missing", "from_raw_mesh", "from_text", "generate_batch", "generated_path",
            "main", "make_key", "normalize_description", "normalize_mesh", "seed_from_key",
            "selftest", "size_for", "work_dir"]
 
@@ -97,7 +100,58 @@ def from_text(description: str, force: bool = False) -> Path:
     return outcome
 
 
-# --- 2. CLI
+# --- 2. Strumenti: filter-missing
+
+
+def filter_missing(input_path: Path = config.SCENE_OBJECTS_PATH,
+                   output_path: Path = config.MISSING_OBJECTS_PATH) -> list[str]:
+    """Scrive in output_path le descrizioni che Poly Haven non copre.
+
+    Stessa regola di resolve_asset: score CLIP top-1 >= THRESHOLD -> Poly Haven,
+    altrimenti TripoSR. Sovrascrive output_path, anche se non manca nulla.
+    Restituisce le descrizioni mancanti. Solleva un'eccezione se il file di
+    ingresso, la soglia, i pesi o l'indice non sono utilizzabili.
+    """
+    descriptions = list(dict.fromkeys(
+        normalize_description(text) for text in _read_descriptions(input_path)))
+    if not descriptions:
+        raise ValueError(f"nessuna descrizione in {input_path}")
+    if config.THRESHOLD is None:
+        raise ValueError("THRESHOLD non impostata in config.py: esegui evaluate --threshold")
+
+    from src.asset_pipeline import retrieve      # import locale: carica torch e open_clip
+
+    tag = retrieve.weights_tag()
+    if tag != config.THRESHOLD_WEIGHTS_TAG:
+        raise ValueError(f"la soglia vale per i pesi {config.THRESHOLD_WEIGHTS_TAG}, "
+                         f"quelli attivi sono {tag}: controlla {config.WEIGHTS_PATH}")
+
+    missing: list[str] = []
+    cached = 0
+    rows = []
+    for description in descriptions:
+        asset_id, score = retrieve.search(description, k=1)[0]
+        source = "Poly Haven"
+        if score < config.THRESHOLD:
+            source = "TripoSR"
+            missing.append(description)
+            if generated_path(description).is_file():
+                cached += 1
+                source += " (in cache)"
+        rows.append(f"{ascii(description[:40]):<42} {asset_id[:32]:<32} {score:.4f}  {source}")
+
+    print(f"Soglia: {config.THRESHOLD:.6f}")
+    print(f"{'descrizione':<42} {'asset piu vicino':<32} {'score':<6}  esito")
+    print("\n".join(rows))
+
+    lines = ["# Generato da generate --filter-missing", *missing]
+    _write_atomic(Path(output_path), ("\n".join(lines) + "\n").encode("utf-8"))
+    print(f"\nMancanti: {len(missing)} su {len(descriptions)}, gia' in cache: {cached}")
+    print(f"Scritto  : {_display_path(output_path).as_posix()}")
+    return missing
+
+
+# --- 3. CLI
 
 
 def _print_dry_run(text: str) -> None:
@@ -226,6 +280,16 @@ def _run_generate(descriptions: list[str], force: bool, raw_only: bool) -> int:
     return _print_outcomes(results)
 
 
+def _run_filter_missing(input_arg: str) -> int:
+    """filter_missing con errori leggibili (senza traceback)."""
+    try:
+        filter_missing(Path(input_arg))
+    except Exception as exc:  # noqa: BLE001 - file, pesi, indice o moduli mancanti
+        print(f"ERRORE {type(exc).__name__}: {exc}")
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Generazione di asset 3D con TripoSR (passo 10).")
@@ -245,11 +309,20 @@ def main(argv: list[str] | None = None) -> int:
                            "salva image.png e input.png")
     mode.add_argument("--raw-only", action="store_true",
                       help="testo -> mesh_raw.ply senza normalizzazione (serve GPU CUDA)")
+    mode.add_argument("--filter-missing", nargs="?", metavar="FILE",
+                      const=str(config.SCENE_OBJECTS_PATH),
+                      help="scrive in missing_objects.txt le descrizioni sotto soglia "
+                           "(default: scene_objects.txt)")
     parser.add_argument("--file", metavar="PATH",
                         help="file con una descrizione per riga (# per i commenti)")
     parser.add_argument("--force", action="store_true",
                         help="rigenera anche se il .glb e' gia' in cache")
     args = parser.parse_args(argv)
+
+    if args.filter_missing is not None:
+        if args.descrizioni or args.file or args.force:
+            parser.error("--filter-missing non si usa con descrizioni, --file o --force")
+        return _run_filter_missing(args.filter_missing)
 
     if args.force and (args.dry_run or args.orient_only or args.from_mesh
                        or args.selftest or args.image_only or args.raw_only):
