@@ -185,7 +185,7 @@ REM mostra i modelli rembg gia' scaricati (se c'e' bria-rmbg, lo hanno usato i r
 REM atteso: Immagini: 3 ok, input: 3 ok, errori: 0 ed exit code: 0
 !timeout -s ABRT 600 python -u -X faulthandler -m src.asset_pipeline.generate --image-only "a bean bag" "a ceramic mug" "a rubber plant in a pot"; echo "exit code: $?"
 
-REM Passi 11-12-13
+REM Punti P10-P11-P12
 REM Comandi da lanciare in locale (senza GPU, deve stampare un errore pulito, senza traceback)
 uv run python -m src.asset_pipeline.generate --selftest
 uv run python -m src.asset_pipeline.generate "a never generated chair"
@@ -209,3 +209,32 @@ REM ----------------------------------------------------------------------------
 !cat data/asset_pipeline/generated/*/meta.json
 !zip -qr triposr_assets.zip assets_cache/triposr data/asset_pipeline/generated
 from google.colab import files; files.download("triposr_assets.zip")
+
+REM Punto P13 - Passo 10 - modulo 3
+REM Comandi da lanciare in locale (output atteso: selftest `0 errori`, filter missing una riga per oggetto: `Poly Haven` se lo score è almeno 0.253958, 
+REM altrimenti `TripoSR`); In fondo deve comparire Mancanti: N su 14, gia' in cache: 0.
+uv run python -m src.asset_pipeline.generate --selftest
+uv run python -m src.asset_pipeline.generate --filter-missing
+
+REM Comandi da lanciare su un file colab (un comando per ogni cella) con GPU (punto P13) - output atteso `Totale: N ok, 0 errori`, 
+REM dove N è il numero di oggetti mancanti:
+REM -------------------------------------------------------------------------------------
+!git clone -b modulo_3__asset_pipeline https://github.com/r-bat05/Progetto-AI-applicata.git
+%cd Progetto-AI-applicata
+!git clone https://github.com/VAST-AI-Research/TripoSR.git third_party/TripoSR
+REM -------------------------------------------------------------------------------------
+!pip install -q trimesh omegaconf einops imageio rembg onnxruntime accelerate "transformers<5" "diffusers<0.40" "huggingface-hub<1.0"
+!pip install -q git+https://github.com/tatsy/torchmcubes.git
+REM -------------------------------------------------------------------------------------
+REM Se torchmcubes dà errore:
+!pip install -q cmake ninja pybind11 scikit-build-core
+!pip install --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
+REM -------------------------------------------------------------------------------------
+!python -m src.asset_pipeline.generate --file src/asset_pipeline/missing_objects.txt
+REM -------------------------------------------------------------------------------------
+!zip -qr triposr_assets.zip assets_cache/triposr data/asset_pipeline/generated
+from google.colab import files; files.download("triposr_assets.zip")
+
+REM Di nuovo in locale, dopo aver inserito la .zip nella radice del progetto
+Expand-Archive triposr_assets.zip -DestinationPath . -Force
+uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\missing_objects.txt
