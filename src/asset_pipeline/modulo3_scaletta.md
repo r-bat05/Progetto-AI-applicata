@@ -207,16 +207,16 @@ Le due distribuzioni si sovrapporranno: mostra il grafico nella relazione.
 
 Si usa CLIP fine-tuned (epoca 8) e si prende lo score top-1 di ogni query scritta a mano, calcolato con `retrieve.search`, lo stesso percorso di `resolve_asset` (`index.pt`, CPU). Ogni split contiene 50 query con almeno un asset corretto e 20 query di oggetti assenti dal catalogo. La regola è: se lo score è maggiore o uguale alla soglia si usa Poly Haven, altrimenti TripoSR.
 
-La soglia è scelta solo sulla validazione, massimizzando la balanced accuracy tra query presenti e assenti. I candidati sono i punti medi tra score consecutivi; a parità vince l'intervallo più largo, poi la soglia più alta. La soglia scelta è **X,XXXX** e il test serve solo a misurare l'errore.
+La soglia è scelta solo sulla validazione, massimizzando la balanced accuracy tra query presenti e assenti. I candidati sono i punti medi tra score consecutivi; a parità vince l'intervallo più largo, poi la soglia più alta. La soglia scelta è **0,2540** (0,253958) e il test serve solo a misurare l'errore.
 
 | Split | Presenti accettate | Assenti rifiutate | Balanced acc. | Errore | AUC | Top-1 corretto tra le accettate |
 |---|---|---|---|---|---|---|
-| val | XX,X | XX,X | XX,X | XX,X | 0,XXX | XX,X |
-| test | XX,X | XX,X | XX,X | XX,X | 0,XXX | XX,X |
+| val | 92,0 | 100,0 | 96,0 | 5,7 | 0,970 | 82,6 |
+| test | 90,0 | 95,0 | 92,5 | 8,6 | 0,983 | 82,2 |
 
-Sul test la balanced accuracy è XX,X%, con X oggetti assenti accettati per errore e X query presenti rifiutate. La distribuzione degli score dei due gruppi è mostrata in `threshold.svg`.
+Sul test la balanced accuracy è 92,5%, con 1 oggetto assente accettato per errore ("wall-mounted dry erase whiteboard" → `projector_screen`, 0,2596) e 5 query presenti rifiutate. La distribuzione degli score dei due gruppi è mostrata in `threshold.svg`.
  
-**Limiti:** ogni split ha solo 20 query assenti, quindi un singolo errore sposta quella percentuale di 5 punti. La soglia è calibrata su query descrittive e va ricontrollata con le descrizioni prodotte dal Modulo 2. Vale solo per i pesi con cui è stata calcolata: dopo un nuovo fine-tuning va rifatta.
+**Limiti:** ogni split ha solo 20 query assenti, quindi un singolo errore sposta quella percentuale di 5 punti. La soglia è calibrata su query descrittive e va ricontrollata con le descrizioni prodotte dal Modulo 2. Vale solo per i pesi con cui è stata calcolata: dopo un nuovo fine-tuning va rifatta. La soglia dice se nel catalogo c'è qualcosa di simile, non se il primo risultato è quello giusto: tra le query presenti accettate il 17,4% (val) e il 17,8% (test) punta a un asset sbagliato. Cinque dei sei errori sul test sono a meno di 0,014 dalla soglia.
 
 **File:** aggiornati `evaluate.py` (`--threshold`) e `config.py` (`THRESHOLD`, `THRESHOLD_WEIGHTS_TAG`). I numeri e il grafico sono salvati in `threshold_metrics.json` e `threshold.svg`, in `data\asset_pipeline\` (non su Git).
 
@@ -264,15 +264,17 @@ Sviluppa questa parte in un notebook Colab o in un ambiente separato: le dipende
 
 **Cosa è stato fatto nel passo 10**
 
-`generate.from_text(description)` genera un `.glb` in `assets_cache/triposr/<chiave>.glb` con la catena SD-Turbo (immagine 512×512, 1 passo) → rembg (`u2net`) → TripoSR (marching cubes a risoluzione 256, colori per vertice). La mesh grezza viene poi normalizzata: pulizia dei frammenti staccati, orientamento da Z-up a Y-up con correzione del fronte (`TRIPOSR_YAW_DEG = 180`), scala dalla tabella delle altezze tipiche (`TYPICAL_SIZE_M`), pivot con la base a Y=0 e centrata in X e Z. Il `.glb` viene riaperto e controllato prima di essere salvato. Se è già in cache, `from_text` risponde senza importare torch; se serve generare senza GPU o senza dipendenze, solleva `RuntimeError` (il mock è compito di `resolve_asset`, passo 11). Il codice è diviso in `generate.py` (API e riga di comando) e quattro moduli di supporto; `--filter-missing` produce la lista degli oggetti sotto soglia, generati in batch su Colab (T4) e copiati in locale con uno zip.
+`generate.from_text(description)` genera un `.glb` in `assets_cache/triposr/<chiave>.glb` con la catena SD-Turbo (immagine 512×512, 1 passo) → rembg (`u2net`) → TripoSR (marching cubes a risoluzione 256, colori per vertice). La mesh grezza viene poi normalizzata: pulizia dei frammenti staccati, orientamento da Z-up a Y-up con correzione del fronte (`TRIPOSR_YAW_DEG = 180`), scala dalla tabella delle altezze tipiche (`TYPICAL_SIZE_M`), pivot con la base a Y=0 e centrata in X e Z. Il `.glb` viene riaperto e controllato prima di essere salvato. La descrizione viene normalizzata prima di calcolare chiave e seed (minuscole, senza articolo iniziale né punteggiatura finale): `bean bag`, `a bean bag` e `The Bean Bag.` danno lo stesso `.glb`. Per la scala conta il sostantivo principale: si guarda la parte prima della prima preposizione e vince l'ultima parola della tabella (`a book on a table` → libro, `a table lamp` → lampada). Se è già in cache, `from_text` risponde senza importare torch; se serve generare senza GPU o senza dipendenze, solleva `RuntimeError` (il mock è compito di `resolve_asset`, passo 11). Il codice è diviso in `generate.py` (API e riga di comando) e quattro moduli di supporto; `--filter-missing` produce la lista degli oggetti sotto soglia, generati in batch su Colab (T4) e copiati in locale con uno zip.
 
-Sono stati generati 8 oggetti (3 di prova e i 5 di `missing_objects.txt`). Per oggetto servono in media circa 6,2 s: immagine 0,65 s, rimozione sfondo 1,42 s, TripoSR 3,65 s (massimo 4,25 s), normalizzazione 0,48 s, esclusi i caricamenti dei modelli. Il picco di VRAM è 4,15 GB.
+Sono stati generati 8 oggetti (3 di prova e i 5 di `missing_objects.txt`). Per oggetto servono in media circa 6,2 s: immagine 0,74 s, rimozione sfondo 1,49 s, TripoSR 3,59 s (massimo 4,21 s), normalizzazione 0,37 s, esclusi i caricamenti dei modelli. Il picco di VRAM è 4,15 GB.
+
+Sui 14 oggetti di `scene_objects.txt`, `--filter-missing` ne manda 6 a Poly Haven e 8 a TripoSR (`missing_objects.txt`): 5 sotto soglia e 3 forzati con `config.FORCE_GENERATE`.
 
 Controllo in Blender su 3 asset (tazza, zaino, pianta): base a Y=0, origine al centro e altezza da tabella corrette in tutti e tre. Il fronte dello zaino risultava ruotato di 180°, da cui la correzione dello yaw (i `.glb` sono stati ricalcolati dalle mesh grezze). I colori per vertice sono visibili ma spenti. La tazza ha un'inclinazione nella mesh e fori sul retro; nella pianta il vaso è collassato in un sottovaso basso.
 
-**Limiti:** il lato non visibile è ricostruito a stima (fori e superfici rumorose, soprattutto su oggetti con interni come le tazze); i colori sono per vertice, non texture, e risultano spenti; l'orientamento del fronte dipende dall'immagine generata e lo yaw è un valore unico per tutti gli oggetti; la scala viene dalla tabella delle altezze tipiche, con default 0,5 m per gli oggetti non elencati; senza GPU la generazione dal vivo non è garantita e la cache va preparata in anticipo; proporzioni interne errate (vasi, parti sottili) non sono correggibili da codice.
+**Limiti:** il lato non visibile è ricostruito a stima (fori e superfici rumorose, soprattutto su oggetti con interni come le tazze); i colori sono per vertice, non texture, e risultano spenti; l'orientamento del fronte dipende dall'immagine generata e lo yaw è un valore unico per tutti gli oggetti; la scala viene dalla tabella delle altezze tipiche, con default 0,5 m per gli oggetti non elencati; senza GPU la generazione dal vivo non è garantita e la cache va preparata in anticipo; proporzioni interne errate (vasi, parti sottili) non sono correggibili da codice; con descrizioni brevi la soglia lascia passare anche asset sbagliati: su 9 oggetti accettati, "vintage brass desk lamp" punta a `brass_vase_02` (0,2686), "wool rug" a `coast_land_rocks_02` (0,2691) e "computer monitor" a `classic_laptop` (0,2546, a 0,0006 dalla soglia), e tra i nomi del catalogo non compaiono tappeti né monitor. Questi tre sono in `config.FORCE_GENERATE` e vanno sempre a TripoSR; la soglia (passo 8) non è cambiata. La lista è fatta a mano: va ricontrollata, guardando l'asset più vicino nella tabella di `--filter-missing`, sulle descrizioni del benchmark.
 
-**File:** `generate.py`, `generate_common.py`, `generate_mesh.py`, `generate_gpu.py`, `generate_selftest.py` (nuovi); aggiornati `config.py`, `.gitignore`, `scene_objects.txt`, `missing_objects.txt`, `prove_terminale.bat`.
+**File:** `generate.py`, `generate_common.py`, `generate_mesh.py`, `generate_gpu.py`, `generate_selftest.py` (nuovi); aggiornati `config.py` (anche `FORCE_GENERATE`), `.gitignore`, `scene_objects.txt`, `missing_objects.txt`, `prove_terminale.bat`.
 
 ### Passo 11: cache e versione finale di `resolve_asset`
 
@@ -302,6 +304,8 @@ def resolve_asset(description: str) -> AssetResult:
 
 - I percorsi restituiti da `convert` e `generate` devono essere **relativi**.
 - Non salvare mai il mock in cache.
+- Normalizza la descrizione con `generate_common.normalize_description` e usa il testo normalizzato per cache, `retrieve.search` e generazione: `--filter-missing` decide su quel testo (senza articolo, come le query con cui è stata calibrata la soglia). Con il testo grezzo le due decisioni possono differire e un oggetto pre-generato non verrebbe trovato.
+- Se `generate_common.is_forced_generate(description)` è vero, vai a TripoSR anche se `score >= config.THRESHOLD` (stessa regola di `--filter-missing`). Anche in quel caso `similarity_score` resta il miglior score del catalogo.
 - Carica modello e indice una sola volta. In esecuzione usa la CPU per CLIP, lasciando la GPU a Ollama e Blender.
 
 ### Passo 12: test

@@ -12,7 +12,8 @@ import numpy as np
 import trimesh
 
 from src.asset_pipeline import config
-from src.asset_pipeline.generate_common import size_for
+from src.asset_pipeline.generate_common import (is_forced_generate, make_key,
+                                                normalize_description, size_for)
 from src.asset_pipeline.generate_mesh import (_check_glb, _clean, _measure, _orient,
                                               _scale_to_target, _scene_bounds,
                                               normalize_mesh)
@@ -128,9 +129,35 @@ def selftest() -> bool:
                  ("a side table", config.TYPICAL_SIZE_M["side table"]),
                  ("a wool rug", config.TYPICAL_SIZE_M["rug"]),
                  ("a strange gadget", config.DEFAULT_SIZE_M)]
+        # Sostantivo principale: ultima parola chiave prima della prima preposizione
+        cases += [("a table lamp", config.TYPICAL_SIZE_M["lamp"]),
+                  ("a side table lamp", config.TYPICAL_SIZE_M["lamp"]),
+                  ("a book on a table", config.TYPICAL_SIZE_M["book"]),
+                  ("a vase with a plant", config.TYPICAL_SIZE_M["vase"]),
+                  ("a rubber plant in a pot", config.TYPICAL_SIZE_M["plant"]),
+                  ("a stack of books", config.TYPICAL_SIZE_M["books"]),
+                  ("a built-in shelf", config.TYPICAL_SIZE_M["shelf"])]
         for text, wanted in cases:
             got = size_for(text)
             check(f"size_for({text!a})", got == wanted, f"{got[0]} {got[1]:g}")
+
+        # Chiave di cache: articolo, maiuscole e punteggiatura finale non contano
+        variants = ["bean bag", "a bean bag", "The Bean Bag", "  AN bean   bag. ", "a the bean bag"]
+        keys = {make_key(text) for text in variants}
+        check("make_key: 5 varianti di 'bean bag' -> una sola chiave", len(keys) == 1,
+              ", ".join(sorted(keys)))
+        check("normalize_description: articolo e punteggiatura tolti",
+              normalize_description("The Wooden Desk!") == "wooden desk")
+        check("is_forced_generate: 'A Wool Rug.' e' forzato", is_forced_generate("A Wool Rug."))
+        check("is_forced_generate: 'wooden desk' non e' forzato",
+              not is_forced_generate("wooden desk"))
+        for bad in ("the", "a.", "   "):
+            try:
+                normalize_description(bad)
+                raised = False
+            except ValueError:
+                raised = True
+            check(f"normalize_description({bad!a}) solleva ValueError", raised)
     except Exception as exc:  # errore imprevisto: il selftest fallisce, non crasha
         print(f"ERRORE imprevisto: {type(exc).__name__}: {exc}")
         return False

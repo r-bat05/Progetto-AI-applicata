@@ -83,7 +83,12 @@ uv run python -m src.asset_pipeline.convert ArmChair_01
 REM passo 10
 REM diviso in più punti
 REM verifico che la generazione dei .glb dia le dimensioni corrette
-uv run python -m src.asset_pipeline.generate --dry-run "floor lamp" "a side table" "a wool rug" "a strange gadget" REM Attesi: height 1.5, height 0.5 (non table), longest 2, height 0.5 (default).
+REM Attesi: height 1.5, height 0.5 (non table), longest 2, height 0.5 (default).
+uv run python -m src.asset_pipeline.generate --dry-run "floor lamp" "a side table" "a wool rug" "a strange gadget"
+REM Sostantivo principale (taglio alla prima preposizione, poi ultima parola chiave). Attesi, in ordine: height 0.45, 0.45, 0.25, 0.35, 0.6, 0.25, 1.2
+uv run python -m src.asset_pipeline.generate --dry-run "a table lamp" "a side table lamp" "a book on a table" "a vase with a plant" "a rubber plant in a pot" "a stack of books" "a built-in shelf"
+REM Articolo, maiuscole e punteggiatura finale non cambiano la chiave. Atteso: tre volte la chiave bean_bag_ebf69b7f
+uv run python -m src.asset_pipeline.generate --dry-run "bean bag" "The Bean Bag" "a bean bag."
 REM verifico le mesh asimmetriche
 uv run python -c "import trimesh; trimesh.creation.box(extents=(1,2,3)).export('prova.ply')"
 uv run python -m src.asset_pipeline.generate --orient-only prova.ply prova_orient.glb
@@ -122,9 +127,10 @@ uv run python -m src.asset_pipeline.generate --selftest
 uv run python -m src.asset_pipeline.generate --dry-run "a wooden desk lamp"
 uv run python -m src.asset_pipeline.generate --orient-only prova.ply prova_orient.glb
 REM Attesa: altezza 0.7 m e base a Y=0
-uv run python -m src.asset_pipeline.generate --from-mesh prova.ply "a bean bag"      
+REM descrizione di prova che non coincide con nessun asset reale (chiave selftest_box_ab9f5a72)
+uv run python -m src.asset_pipeline.generate --from-mesh prova.ply "a selftest box"
 REM elimina file di prova
-Remove-Item assets_cache\triposr\a_bean_bag_c646fcf2.glb
+Remove-Item assets_cache\triposr\selftest_box_ab9f5a72.glb
 Remove-Item prova_orient.glb
 
 REM Comandi di test locale e su Google Colab per generare asset con/senza GPU (punto P8 del passo 10)
@@ -242,15 +248,41 @@ uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\missing_o
 
 REM Punti P14-P15 - Passo 10 - modulo 3
 REM Controllo in Blender e correzioni: dopo aver cambiato TRIPOSR_YAW_DEG o TYPICAL_SIZE_M si ricalcolano i .glb dalle mesh grezze (mesh_raw.ply), senza GPU e senza rigenerare
-REM Atteso: una riga assets_cache/triposr/<chiave>.glb per ogni meta.json (8 con i dati attuali)
-uv run python -c "import glob, json; from pathlib import Path; from src.asset_pipeline.generate import from_raw_mesh; [print(from_raw_mesh(Path(p).parent / 'mesh_raw.ply', json.load(open(p))['description']).as_posix()) for p in glob.glob('data/asset_pipeline/generated/*/meta.json')]"
-REM Pivot di ogni .glb. Atteso: min Y = 0, centro X/Z = 0, altezza = valore della tabella
+REM Salta le cartelle orfane (nome diverso da make_key(descrizione), es. a_bean_bag_c646fcf2): senza il controllo, due cartelle con la stessa chiave si sovrascriverebbero
+REM Atteso: una riga assets_cache/triposr/<chiave>.glb per ogni cartella valida (5 con i dati attuali: bean_bag, ceramic_mug, computer_keyboard, office_chair, school_backpack)
+uv run python -c "import glob, json; from pathlib import Path; from src.asset_pipeline.generate import from_raw_mesh; from src.asset_pipeline.generate_common import make_key; ms = [(Path(p).parent, json.load(open(p))['description']) for p in glob.glob('data/asset_pipeline/generated/*/meta.json')]; [print(from_raw_mesh(d / 'mesh_raw.ply', t).as_posix()) for d, t in ms if d.name == make_key(t)]"
+REM Una tantum: elimina i 3 .glb di prova con la vecchia chiave (con articolo). Le cartelle in data/asset_pipeline/generated restano: i loro meta.json servono per le statistiche
+Remove-Item assets_cache\triposr\a_bean_bag_c646fcf2.glb, assets_cache\triposr\a_ceramic_mug_02e1f73b.glb, assets_cache\triposr\a_rubber_plant_in_a_pot_8b7cd762.glb
+REM Pivot di ogni .glb. Atteso: min Y = 0, centro X/Z = 0, altezza = valore della tabella (ora 5 file)
 uv run python -c "import glob, trimesh; [print(p, trimesh.load(p, force='scene').bounds.round(3).tolist()) for p in glob.glob('assets_cache/triposr/*.glb')]"
 REM Controlli senza GPU. Atteso: selftest 0 errori
 uv run python -m src.asset_pipeline.generate --selftest
 REM Dalla cache, senza torch. Atteso: assets_cache/triposr/bean_bag_ebf69b7f.glb
+REM Le varianti con articolo o maiuscole devono dare lo stesso file (stessa riga, lista dei moduli pesanti vuota)
+uv run python -c "import sys; from src.asset_pipeline.generate import from_text; print(from_text('a bean bag').as_posix()); print(from_text('The Bean Bag.').as_posix()); print([m for m in ('torch','diffusers','rembg','tsr') if m in sys.modules])"
 uv run python -c "import sys; from src.asset_pipeline.generate import from_text; print(from_text('bean bag').as_posix()); print([m for m in ('torch','diffusers','rembg','tsr') if m in sys.modules])"
 REM Senza cache e senza GPU. Atteso: RuntimeError con messaggio chiaro (GPU CUDA mancante), non un crash di import
 uv run python -c "from src.asset_pipeline.generate import from_text; from_text('a never generated chair')"
-REM Tempi e VRAM dei meta.json. Atteso: oggetti 8, medie t_image_s 0.65, t_rembg_s 1.42, t_triposr_s 3.65, t_normalize_s 0.48, vram_peak_gb 4.15
+REM Tempi e VRAM dei meta.json. Atteso: oggetti 8, medie t_image_s 0.74 (max 3.065), t_rembg_s 1.49, t_triposr_s 3.59 (max 4.212), t_normalize_s 0.37, vram_peak_gb 4.14 (max 4.148)
 uv run python -c "import json,glob,statistics as s; m=[json.load(open(p)) for p in glob.glob('data/asset_pipeline/generated/*/meta.json')]; print('oggetti', len(m)); [print(k, 'media', round(s.mean(x[k] for x in m if k in x),2), 'max', max(x[k] for x in m if k in x)) for k in ('t_image_s','t_rembg_s','t_triposr_s','t_normalize_s','vram_peak_gb')]"
+
+
+REM Oggetti forzati su TripoSR (config.FORCE_GENERATE): vintage brass desk lamp, wool rug, computer monitor
+REM In locale. Atteso: 6 righe Poly Haven, 8 TripoSR (3 con "(forzato)"), In fondo: Mancanti: 8 su 14, gia' in cache: 5
+uv run python -m src.asset_pipeline.generate --filter-missing
+REM Poi commit e push (config.py, generate*.py, missing_objects.txt): Colab deve avere lo stesso codice
+REM Su Colab, una cella per comando. Si generano solo i 3 nuovi (descrizioni a riga di comando, non --file): i 5 .glb gia' controllati in Blender non vengono rigenerati
+!git clone -b modulo_3__asset_pipeline https://github.com/r-bat05/Progetto-AI-applicata.git
+%cd Progetto-AI-applicata
+!git clone https://github.com/VAST-AI-Research/TripoSR.git third_party/TripoSR
+!pip install -q trimesh omegaconf einops imageio rembg onnxruntime accelerate "transformers<5" "diffusers<0.40" "huggingface-hub<1.0"
+!pip install -q git+https://github.com/tatsy/torchmcubes.git
+!python -m src.asset_pipeline.generate "vintage brass desk lamp" "wool rug" "computer monitor"
+!zip -qr triposr_assets.zip assets_cache/triposr data/asset_pipeline/generated
+from google.colab import files; files.download("triposr_assets.zip")
+REM Atteso su Colab: Totale: 3 ok, 0 errori. In locale, nella radice del progetto (lo zip contiene solo i 3 nuovi)
+Expand-Archive triposr_assets.zip -DestinationPath . -Force
+REM Atteso: 8 righe, tutte da assets_cache/triposr/ (cache, senza torch)
+uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\missing_objects.txt
+REM Pivot dei 3 nuovi .glb. Atteso: min Y = 0, centro X/Z = 0, altezza 0.45 (lampada), 0.4 (monitor), lato lungo 2 (tappeto)
+uv run python -c "import glob, trimesh; [print(p, trimesh.load(p, force='scene').bounds.round(3).tolist()) for p in glob.glob('assets_cache/triposr/*.glb')]"

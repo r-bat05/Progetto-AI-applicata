@@ -22,14 +22,26 @@ _SLUG_CHARS = 40
 # --- Chiavi, percorsi, prompt
 
 
-def normalize_description(text: str) -> str:
-    """Descrizione normalizzata: minuscola, spazi ripuliti.
+# Articolo iniziale (anche ripetuto, anche se e' l'unica parola): "a the bean bag" -> "bean bag"
+_LEADING_ARTICLES = re.compile(r"^(?:(?:a|an|the)(?:\s+|$))+")
+_EDGE_CHARS = " .,;:!?"
 
-    ValueError se e' vuota o supera MAX_DESCRIPTION_CHARS.
+
+def normalize_description(text: str) -> str:
+    """Descrizione normalizzata: minuscola, spazi ripuliti, senza articolo iniziale.
+
+    Toglie anche la punteggiatura a inizio e fine ("Bean bag." == "bean bag") e gli
+    articoli "a/an/the" iniziali, cosi' "a bean bag" e "the bean bag" hanno la stessa
+    chiave (e lo stesso seed). Il testo normalizzato e' quello da usare ovunque: chiave
+    di cache, ricerca CLIP e prompt.
+
+    ValueError se e' vuota (anche dopo aver tolto articoli e punteggiatura) o supera
+    MAX_DESCRIPTION_CHARS.
     """
     if not isinstance(text, str):
         raise ValueError("la descrizione deve essere una stringa")
-    normalized = " ".join(text.lower().split())
+    normalized = " ".join(text.lower().split()).strip(_EDGE_CHARS)
+    normalized = _LEADING_ARTICLES.sub("", normalized).strip(_EDGE_CHARS)
     if not normalized:
         raise ValueError("descrizione vuota")
     if len(normalized) > MAX_DESCRIPTION_CHARS:
@@ -39,8 +51,8 @@ def normalize_description(text: str) -> str:
 
 
 def _strip_article(text: str) -> str:
-    """Toglie l'articolo iniziale ("a ", "an ", "the "): evita "a single a desk"."""
-    return re.sub(r"^(?:a|an|the)\s+", "", text)
+    """Toglie gli articoli iniziali ("a ", "an ", "the "): evita "a single a desk"."""
+    return _LEADING_ARTICLES.sub("", text)
 
 
 def make_key(description: str) -> str:
@@ -104,16 +116,62 @@ def _write_atomic(path: Path, data: bytes) -> None:
 
 # --- Dimensioni tipiche
 
+# Preposizioni che chiudono il sostantivo principale: "a book on a table" parla di un
+# libro, non di un tavolo. Parole intere; niente trattini attorno ("built-in" non taglia).
+_PREPOSITIONS = ("on", "upon", "atop", "with", "without", "in", "inside", "near", "beside",
+                 "by", "for", "at", "above", "over", "under", "beneath", "below", "behind",
+                 "against", "from", "between", "around", "next to", "close to")
+_PREPOSITION_RE = re.compile(
+    r"(?<![\w-])(?:"
+    + "|".join(p.replace(" ", r"\s+") for p in sorted(_PREPOSITIONS, key=len, reverse=True))
+    + r")(?![\w-])")
+
+
+def _head_phrase(normalized: str) -> str:
+    """Parte della descrizione prima della prima preposizione (tutta se non c'e').
+
+    Se la descrizione inizia con una preposizione si usa il testo intero.
+    """
+    match = _PREPOSITION_RE.search(normalized)
+    if match and match.start() > 0:
+        head = normalized[:match.start()].strip()
+        if head:
+            return head
+    return normalized
+
 
 def size_for(description: str) -> tuple[str, float]:
     """Misura obiettivo (modo, metri) dalla tabella config.TYPICAL_SIZE_M.
 
-    Cerca ogni parola chiave (anche al plurale: +s / +es) come parola intera nella
-    descrizione normalizzata; vince la chiave piu' lunga ("side table" batte "table").
+    1) Si guarda solo la parte prima della prima preposizione ("a book on a table" ->
+       "a book").
+    2) Si cercano le parole chiave (anche al plurale: +s / +es) come parole intere.
+       Vince quella che finisce piu' a destra: in inglese il sostantivo principale e'
+       l'ultimo ("table lamp" e' una lampada). A parita' di fine vince la chiave piu'
+       lunga ("side table" batte "table", "desk lamp" batte "lamp").
     Nessuna corrispondenza -> config.DEFAULT_SIZE_M.
     """
-    normalized = normalize_description(description)
-    for key in sorted(config.TYPICAL_SIZE_M, key=len, reverse=True):
-        if re.search(rf"\b{re.escape(key)}(?:s|es)?\b", normalized):
-            return config.TYPICAL_SIZE_M[key]
-    return config.DEFAULT_SIZE_M
+    head = _head_phrase(normalize_description(description))
+    best_key = None
+    best_rank = (-1, -1)
+    for key in config.TYPICAL_SIZE_M:
+        for match in re.finditer(rf"\b{re.escape(key)}(?:s|es)?\b", head):
+            rank = (match.end(), len(key))
+            if rank > best_rank:
+                best_key, best_rank = key, rank
+    if best_key is None:
+        return config.DEFAULT_SIZE_M
+    return config.TYPICAL_SIZE_M[best_key]
+
+
+# --- Oggetti forzati su TripoSR
+
+
+def is_forced_generate(description: str) -> bool:
+    """True se la descrizione e' in config.FORCE_GENERATE (confronto sul testo normalizzato).
+
+    Questi oggetti vanno a TripoSR anche se lo score CLIP supera la soglia, perche' il
+    primo risultato del catalogo e' sbagliato. Lo usano --filter-missing e resolve_asset.
+    """
+    forced = {normalize_description(text) for text in config.FORCE_GENERATE}
+    return normalize_description(description) in forced

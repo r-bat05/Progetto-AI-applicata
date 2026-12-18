@@ -33,7 +33,8 @@ import trimesh
 
 from src.asset_pipeline import config
 from src.asset_pipeline.generate_common import (_display_path, _relative, _write_atomic,
-                                                build_prompt, generated_path, make_key,
+                                                build_prompt, generated_path,
+                                                is_forced_generate, make_key,
                                                 normalize_description, seed_from_key,
                                                 size_for, work_dir)
 from src.asset_pipeline.generate_gpu import (_add_tsr_path, _detach, _load_sd,
@@ -108,7 +109,8 @@ def filter_missing(input_path: Path = config.SCENE_OBJECTS_PATH,
     """Scrive in output_path le descrizioni che Poly Haven non copre.
 
     Stessa regola di resolve_asset: score CLIP top-1 >= THRESHOLD -> Poly Haven,
-    altrimenti TripoSR. Sovrascrive output_path, anche se non manca nulla.
+    altrimenti TripoSR; le descrizioni in config.FORCE_GENERATE vanno a TripoSR comunque.
+    Sovrascrive output_path, anche se non manca nulla.
     Restituisce le descrizioni mancanti. Solleva un'eccezione se il file di
     ingresso, la soglia, i pesi o l'indice non sono utilizzabili.
     """
@@ -134,6 +136,9 @@ def filter_missing(input_path: Path = config.SCENE_OBJECTS_PATH,
         source = "Poly Haven"
         if score < config.THRESHOLD:
             source = "TripoSR"
+        elif is_forced_generate(description):
+            source = "TripoSR (forzato)"
+        if source != "Poly Haven":
             missing.append(description)
             if generated_path(description).is_file():
                 cached += 1
@@ -163,6 +168,7 @@ def _print_dry_run(text: str) -> None:
     print(f"prompt      : {build_prompt(text)!a}")
     print(f"seed        : {seed_from_key(key)}")
     print(f"dimensione  : {mode} {meters:g} m")
+    print(f"forzato     : {'si, sempre TripoSR' if is_forced_generate(text) else 'no'}")
     print(f"glb         : {_relative(generated_path(text)).as_posix()}")
     print(f"lavoro      : {_relative(work_dir(text)).as_posix()}")
     print()

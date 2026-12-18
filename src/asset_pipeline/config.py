@@ -77,6 +77,15 @@ GENERATED_WORK_DIR = DATA_DIR / "generated"                    # intermedi: imag
 SCENE_OBJECTS_PATH = Path(__file__).resolve().parent / "scene_objects.txt"      # input: oggetti delle scene
 MISSING_OBJECTS_PATH = Path(__file__).resolve().parent / "missing_objects.txt"  # output di --filter-missing
 
+# Descrizioni che vanno SEMPRE a TripoSR, anche se lo score CLIP supera la soglia: il primo
+# risultato del catalogo e' sbagliato (controllato a mano con --filter-missing). Testo come
+# nelle scene; il confronto avviene sul testo normalizzato. La soglia (passo 8) non cambia.
+FORCE_GENERATE: tuple[str, ...] = (
+    "vintage brass desk lamp",   # -> brass_vase_02 (0.2686)
+    "wool rug",                  # -> coast_land_rocks_02 (0.2691): nel catalogo non ci sono tappeti
+    "computer monitor",          # -> classic_laptop (0.2546): nel catalogo non ci sono monitor
+)
+
 # Testo -> immagine (SD-Turbo)
 SD_MODEL_ID = "stabilityai/sd-turbo"
 SD_IMAGE_SIZE = 512
