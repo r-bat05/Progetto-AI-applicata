@@ -299,3 +299,19 @@ uv run python -m src.asset_pipeline.generate "a red carpet"
 Remove-Item assets_cache\triposr\red_carpet_5a4e5e5b.glb
 REM Selftest. Atteso: 34 controlli, 0 errori
 uv run python -m src.asset_pipeline.generate --selftest
+
+REM Passo 11: resolve_asset (cache + CLIP + Poly Haven / TripoSR, mock se fallisce)
+REM Atteso: "wooden desk" -> polyhaven_clip; "a wool rug" -> triposr (lastra, senza GPU); cache: miss
+uv run python -m src.asset_pipeline.api "wooden desk" "a wool rug"
+REM Seconda chiamata uguale: stesso risultato con "cache": "hit"
+uv run python -m src.asset_pipeline.api "wooden desk" "a wool rug"
+REM Cache hit senza torch. Atteso: cache hit e lista moduli vuota
+uv run python -c "import sys; from src.asset_pipeline.api import resolve_asset; r = resolve_asset('wooden desk'); print(r.source, r.metadata['cache']); print([m for m in ('torch','open_clip','diffusers','rembg','tsr') if m in sys.modules])"
+REM Fallimento della ricerca (rete/indice assenti, simulato). Atteso: "mock 0.0 RuntimeError: rete assente". Sopra compare un traceback loggato: e' normale, il processo non crasha. Nessun file nuovo in assets_cache/results
+uv run python -c "from unittest.mock import patch; patch('src.asset_pipeline.retrieve.search', side_effect=RuntimeError('rete assente')).start(); from src.asset_pipeline.api import resolve_asset; r = resolve_asset('a brand new test object'); print(r.source, r.similarity_score, r.metadata['error'])"
+REM Score sotto soglia e nessuna GPU (simulato). Atteso: "mock 0.1 RuntimeError: ..." (GPU CUDA o torch mancante); catalog_score = 0.1
+uv run python -c "from unittest.mock import patch; patch('src.asset_pipeline.retrieve.search', return_value=[('fake_id', 0.1)]).start(); from src.asset_pipeline.api import resolve_asset; r = resolve_asset('a never cached test chair'); print(r.source, r.metadata['catalog_score'], r.metadata['error'])"
+REM Il mock non e' stato salvato. Atteso: nessun file test_object / test_chair (solo wooden_desk, wool_rug, never_generated_chair, bean_bag)
+Get-ChildItem assets_cache\results
+REM I percorsi sono relativi con "/" e il file esiste
+uv run python -c "from pathlib import Path; from src.asset_pipeline.api import resolve_asset; r = resolve_asset('a bean bag'); print(r.mesh_path, Path(r.mesh_path).is_file())"
