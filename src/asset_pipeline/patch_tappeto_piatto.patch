@@ -1,0 +1,327 @@
+diff --git a/src/asset_pipeline/config.py b/src/asset_pipeline/config.py
+index 79f98b3..abb6bdf 100644
+--- a/src/asset_pipeline/config.py
++++ b/src/asset_pipeline/config.py
+@@ -86,6 +86,23 @@ FORCE_GENERATE: tuple[str, ...] = (
+     "computer monitor",          # -> classic_laptop (0.2546): nel catalogo non ci sono monitor
+ )
+ 
++# Oggetti piatti: TripoSR parte da una vista frontale e ricostruisce un tappeto come un muro
++# verticale (wool rug: 2 m di altezza). Si costruiscono quindi come lastra procedurale, senza
++# GPU: nome -> (lunghezza X, spessore Y, larghezza Z) in metri. Il nome e' una chiave di
++# TYPICAL_SIZE_M; vale se e' il sostantivo principale della descrizione.
++FLAT_OBJECTS_M: dict[str, tuple[float, float, float]] = {
++    "rug": (2.0, 0.015, 1.4),
++    "carpet": (2.0, 0.015, 1.4),
++}
++FLAT_DEFAULT_COLOR = (190, 172, 145)             # beige, se la descrizione non nomina un colore
++FLAT_COLORS: dict[str, tuple[int, int, int]] = {  # parola nella descrizione -> RGB
++    "red": (150, 40, 40), "blue": (50, 80, 150), "green": (60, 120, 70),
++    "grey": (140, 140, 140), "gray": (140, 140, 140), "black": (40, 40, 40),
++    "white": (235, 235, 230), "brown": (110, 75, 50), "beige": (200, 182, 150),
++    "cream": (230, 220, 190), "yellow": (210, 180, 60), "pink": (210, 140, 160),
++    "orange": (200, 110, 40), "purple": (110, 60, 130),
++}
++
+ # Testo -> immagine (SD-Turbo)
+ SD_MODEL_ID = "stabilityai/sd-turbo"
+ SD_IMAGE_SIZE = 512
+diff --git a/src/asset_pipeline/generate.py b/src/asset_pipeline/generate.py
+index 286fdc0..b0bb5ba 100644
+--- a/src/asset_pipeline/generate.py
++++ b/src/asset_pipeline/generate.py
+@@ -33,16 +33,16 @@ import trimesh
+ 
+ from src.asset_pipeline import config
+ from src.asset_pipeline.generate_common import (_display_path, _relative, _write_atomic,
+-                                                build_prompt, generated_path,
+-                                                is_forced_generate, make_key,
++                                                build_prompt, flat_slab_for,
++                                                generated_path, is_forced_generate, make_key,
+                                                 normalize_description, seed_from_key,
+                                                 size_for, work_dir)
+ from src.asset_pipeline.generate_gpu import (_add_tsr_path, _detach, _load_sd,
+                                              _new_rembg_session, _preprocess,
+                                              _require_cuda, _run_pipeline,
+                                              _text_to_images)
+-from src.asset_pipeline.generate_mesh import (_from_raw_mesh_info, _orient, from_raw_mesh,
+-                                              normalize_mesh)
++from src.asset_pipeline.generate_mesh import (_from_raw_mesh_info, _orient, build_flat_glb,
++                                              from_raw_mesh, normalize_mesh)
+ from src.asset_pipeline.generate_selftest import selftest
+ 
+ # Nomi pubblici: chi importava da generate continua a funzionare
+@@ -79,8 +79,17 @@ def generate_batch(descriptions, force: bool = False) -> dict[str, Path | Except
+         else:
+             results[normalized] = None                   # tiene il posto nell'ordine
+             pending.append(normalized)
+-    if pending:
+-        results.update(_run_pipeline(pending))
++    # Oggetti piatti (tappeti): lastra procedurale, senza GPU ne' TripoSR
++    flat = [text for text in pending if flat_slab_for(text) is not None]
++    for text in flat:
++        try:
++            results[text] = build_flat_glb(text)
++            print(f"lastra    : {results[text].as_posix()}  (oggetto piatto, senza TripoSR)")
++        except Exception as exc:  # noqa: BLE001 - un errore non ferma gli altri oggetti
++            results[text] = _detach(exc)
++    gpu_pending = [text for text in pending if text not in flat]
++    if gpu_pending:
++        results.update(_run_pipeline(gpu_pending))
+     return results
+ 
+ 
+@@ -88,8 +97,8 @@ def from_text(description: str, force: bool = False) -> Path:
+     """Descrizione -> percorso relativo del .glb (come convert.from_polyhaven).
+ 
+     Se il .glb e' in cache (e non force) risponde senza importare torch. Altrimenti
+-    genera, e in caso di problemi solleva un'eccezione: il mock e' compito di
+-    resolve_asset (passo 11).
++    genera (gli oggetti piatti, come i tappeti, senza GPU) e in caso di problemi solleva
++    un'eccezione: il mock e' compito di resolve_asset (passo 11).
+     """
+     normalized = normalize_description(description)
+     target = generated_path(normalized)
+@@ -169,6 +178,7 @@ def _print_dry_run(text: str) -> None:
+     print(f"seed        : {seed_from_key(key)}")
+     print(f"dimensione  : {mode} {meters:g} m")
+     print(f"forzato     : {'si, sempre TripoSR' if is_forced_generate(text) else 'no'}")
++    print(f"forma       : {'lastra piatta, senza TripoSR' if flat_slab_for(text) else 'TripoSR'}")
+     print(f"glb         : {_relative(generated_path(text)).as_posix()}")
+     print(f"lavoro      : {_relative(work_dir(text)).as_posix()}")
+     print()
+diff --git a/src/asset_pipeline/generate_common.py b/src/asset_pipeline/generate_common.py
+index 7f30008..bc0408f 100644
+--- a/src/asset_pipeline/generate_common.py
++++ b/src/asset_pipeline/generate_common.py
+@@ -140,8 +140,8 @@ def _head_phrase(normalized: str) -> str:
+     return normalized
+ 
+ 
+-def size_for(description: str) -> tuple[str, float]:
+-    """Misura obiettivo (modo, metri) dalla tabella config.TYPICAL_SIZE_M.
++def _main_noun_key(description: str, keys) -> str | None:
++    """Parola chiave (tra keys) del sostantivo principale della descrizione, o None.
+ 
+     1) Si guarda solo la parte prima della prima preposizione ("a book on a table" ->
+        "a book").
+@@ -149,19 +149,36 @@ def size_for(description: str) -> tuple[str, float]:
+        Vince quella che finisce piu' a destra: in inglese il sostantivo principale e'
+        l'ultimo ("table lamp" e' una lampada). A parita' di fine vince la chiave piu'
+        lunga ("side table" batte "table", "desk lamp" batte "lamp").
+-    Nessuna corrispondenza -> config.DEFAULT_SIZE_M.
+     """
+     head = _head_phrase(normalize_description(description))
+     best_key = None
+     best_rank = (-1, -1)
+-    for key in config.TYPICAL_SIZE_M:
++    for key in keys:
+         for match in re.finditer(rf"\b{re.escape(key)}(?:s|es)?\b", head):
+             rank = (match.end(), len(key))
+             if rank > best_rank:
+                 best_key, best_rank = key, rank
+-    if best_key is None:
+-        return config.DEFAULT_SIZE_M
+-    return config.TYPICAL_SIZE_M[best_key]
++    return best_key
++
++
++def size_for(description: str) -> tuple[str, float]:
++    """Misura obiettivo (modo, metri) dalla tabella config.TYPICAL_SIZE_M.
++
++    Sostantivo principale come in _main_noun_key. Nessuna corrispondenza ->
++    config.DEFAULT_SIZE_M.
++    """
++    key = _main_noun_key(description, config.TYPICAL_SIZE_M)
++    return config.DEFAULT_SIZE_M if key is None else config.TYPICAL_SIZE_M[key]
++
++
++def flat_slab_for(description: str) -> tuple[float, float, float] | None:
++    """(lunghezza, spessore, larghezza) in metri se il sostantivo principale e' un oggetto
++    piatto di config.FLAT_OBJECTS_M (tappeto), altrimenti None.
++
++    "a rug under the table" e' piatto; "a table with a rug" no (il principale e' table).
++    """
++    key = _main_noun_key(description, config.TYPICAL_SIZE_M)
++    return config.FLAT_OBJECTS_M.get(key) if key is not None else None
+ 
+ 
+ # --- Oggetti forzati su TripoSR
+diff --git a/src/asset_pipeline/generate_mesh.py b/src/asset_pipeline/generate_mesh.py
+index 4f69b0f..1f40c56 100644
+--- a/src/asset_pipeline/generate_mesh.py
++++ b/src/asset_pipeline/generate_mesh.py
+@@ -7,14 +7,16 @@ Non si lancia direttamente. Si usa da (dalla radice del repository):
+     uv run python -m src.asset_pipeline.generate --from-mesh mesh_grezza.ply "a bean bag"
+ """
+ import io
++import re
+ from pathlib import Path
+ 
+ import numpy as np
+ import trimesh
+ 
+ from src.asset_pipeline import config
+-from src.asset_pipeline.generate_common import (_display_path, _write_atomic,
+-                                                generated_path, size_for)
++from src.asset_pipeline.generate_common import (_display_path, _write_atomic, flat_slab_for,
++                                                generated_path, normalize_description,
++                                                size_for)
+ 
+ 
+ # Matrice 4x4 TripoSR (Z-up) -> glTF (Y-up): (x, y, z) -> (-y, z, -x).
+@@ -213,3 +215,38 @@ def from_raw_mesh(mesh_path, description: str, out_path: Path | None = None) ->
+     fuori dal repository).
+     """
+     return _from_raw_mesh_info(mesh_path, description, out_path)[0]
++
++
++# --- Oggetti piatti (tappeti): lastra procedurale, senza TripoSR
++
++
++def _flat_color(description: str) -> tuple[int, int, int]:
++    """Colore della lastra: la prima parola di config.FLAT_COLORS nella descrizione."""
++    words = re.findall(r"[a-z]+", normalize_description(description))
++    for word in words:
++        if word in config.FLAT_COLORS:
++            return config.FLAT_COLORS[word]
++    return config.FLAT_DEFAULT_COLOR
++
++
++def build_flat_glb(description: str, out_path: Path | None = None) -> Path:
++    """Costruisce il .glb di un oggetto piatto (tappeto) senza GPU. Sovrascrive out_path.
++
++    Lastra di config.FLAT_OBJECTS_M con colore per vertice, in metri, Y-up, base a Y=0,
++    centrata in X e Z. Il .glb e' controllato come quelli di TripoSR prima di essere
++    scritto. ValueError se la descrizione non e' un oggetto piatto. Restituisce il
++    percorso (relativo alla radice se nel repository).
++    """
++    slab = flat_slab_for(description)
++    if slab is None:
++        raise ValueError(f"{description!r} non e' un oggetto piatto (config.FLAT_OBJECTS_M)")
++    length, thickness, width = slab
++    mesh = trimesh.creation.box(extents=(length, thickness, width))
++    mesh.unmerge_vertices()                       # vertici separati: ombreggiatura piatta
++    rgba = np.array([*_flat_color(description), 255], dtype=np.uint8)
++    mesh.visual.vertex_colors = np.tile(rgba, (len(mesh.vertices), 1))
++    data = _pivot(mesh).export(file_type="glb")
++    _check_glb(data, ("longest", float(max(slab))))
++    target = Path(out_path) if out_path is not None else generated_path(description)
++    _write_atomic(target, data)
++    return _display_path(target)
+diff --git a/src/asset_pipeline/generate_selftest.py b/src/asset_pipeline/generate_selftest.py
+index 8c4f460..d82d2b6 100644
+--- a/src/asset_pipeline/generate_selftest.py
++++ b/src/asset_pipeline/generate_selftest.py
+@@ -12,11 +12,11 @@ import numpy as np
+ import trimesh
+ 
+ from src.asset_pipeline import config
+-from src.asset_pipeline.generate_common import (is_forced_generate, make_key,
++from src.asset_pipeline.generate_common import (flat_slab_for, is_forced_generate, make_key,
+                                                 normalize_description, size_for)
+ from src.asset_pipeline.generate_mesh import (_check_glb, _clean, _measure, _orient,
+                                               _scale_to_target, _scene_bounds,
+-                                              normalize_mesh)
++                                              build_flat_glb, normalize_mesh)
+ 
+ 
+ # Estensioni (x, y, z) del corpo della mesh sintetica, senza il frammento
+@@ -115,6 +115,33 @@ def selftest() -> bool:
+                   abs(_measure(high_r - low_r, rug_mode) - rug_m) < 1e-4,
+                   f"{_measure(high_r - low_r, rug_mode):.5f}")
+ 
++        # Oggetti piatti: lastra procedurale (nessuna GPU)
++        check("flat_slab_for: 'a wool rug' e 'a table rug' sono piatti, 'a table with a rug' no",
++              flat_slab_for("a wool rug") is not None and flat_slab_for("a table rug") is not None
++              and flat_slab_for("a table with a rug") is None)
++        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
++            flat_out = Path(tmp) / "selftest_flat.glb"
++            build_flat_glb("a red wool rug", flat_out)
++            low_f, high_f = _scene_bounds(flat_out.read_bytes())
++            ext_f = high_f - low_f
++            length, thickness, width = config.FLAT_OBJECTS_M["rug"]
++            check("tappeto: estensioni = lastra (X lunga, Y sottile, Z larga)",
++                  np.allclose(ext_f, [length, thickness, width], atol=1e-4),
++                  f"{ext_f.round(4).tolist()}")
++            check("tappeto: base a Y=0 e centrato",
++                  abs(low_f[1]) < 1e-4 and abs(low_f[0] + high_f[0]) < 1e-4
++                  and abs(low_f[2] + high_f[2]) < 1e-4)
++            flat_mesh = trimesh.load(flat_out, force="mesh")
++            colors = np.asarray(flat_mesh.visual.vertex_colors)[:, :3]
++            check("tappeto: colore 'red' dalla descrizione",
++                  np.all(colors == config.FLAT_COLORS["red"]), f"{colors[0].tolist()}")
++            try:
++                build_flat_glb("a desk lamp", Path(tmp) / "no.glb")
++                refused = False
++            except ValueError:
++                refused = True
++            check("build_flat_glb rifiuta un oggetto non piatto", refused)
++
+         # Il controllo deve rifiutare un .glb non centrato
+         scaled, target = _scale_to_target(_orient(_clean(raw)), description)
+         try:
+diff --git a/src/asset_pipeline/modulo3_scaletta.md b/src/asset_pipeline/modulo3_scaletta.md
+index ddaa9e9..a9a608a 100644
+--- a/src/asset_pipeline/modulo3_scaletta.md
++++ b/src/asset_pipeline/modulo3_scaletta.md
+@@ -266,15 +266,15 @@ Sviluppa questa parte in un notebook Colab o in un ambiente separato: le dipende
+ 
+ `generate.from_text(description)` genera un `.glb` in `assets_cache/triposr/<chiave>.glb` con la catena SD-Turbo (immagine 512×512, 1 passo) → rembg (`u2net`) → TripoSR (marching cubes a risoluzione 256, colori per vertice). La mesh grezza viene poi normalizzata: pulizia dei frammenti staccati, orientamento da Z-up a Y-up con correzione del fronte (`TRIPOSR_YAW_DEG = 180`), scala dalla tabella delle altezze tipiche (`TYPICAL_SIZE_M`), pivot con la base a Y=0 e centrata in X e Z. Il `.glb` viene riaperto e controllato prima di essere salvato. La descrizione viene normalizzata prima di calcolare chiave e seed (minuscole, senza articolo iniziale né punteggiatura finale): `bean bag`, `a bean bag` e `The Bean Bag.` danno lo stesso `.glb`. Per la scala conta il sostantivo principale: si guarda la parte prima della prima preposizione e vince l'ultima parola della tabella (`a book on a table` → libro, `a table lamp` → lampada). Se è già in cache, `from_text` risponde senza importare torch; se serve generare senza GPU o senza dipendenze, solleva `RuntimeError` (il mock è compito di `resolve_asset`, passo 11). Il codice è diviso in `generate.py` (API e riga di comando) e quattro moduli di supporto; `--filter-missing` produce la lista degli oggetti sotto soglia, generati in batch su Colab (T4) e copiati in locale con uno zip.
+ 
+-Sono stati generati 8 oggetti (3 di prova e i 5 di `missing_objects.txt`). Per oggetto servono in media circa 6,2 s: immagine 0,74 s, rimozione sfondo 1,49 s, TripoSR 3,59 s (massimo 4,21 s), normalizzazione 0,37 s, esclusi i caricamenti dei modelli. Il picco di VRAM è 4,15 GB.
++Sono stati generati 11 oggetti con TripoSR (3 di prova, i 5 sotto soglia e i 3 forzati). Per oggetto servono in media circa 6,2 s: immagine 0,78 s, rimozione sfondo 1,52 s, TripoSR 3,53 s (massimo 4,21 s), normalizzazione 0,35 s, esclusi i caricamenti dei modelli. Il picco di VRAM è 4,15 GB.
+ 
+ Sui 14 oggetti di `scene_objects.txt`, `--filter-missing` ne manda 6 a Poly Haven e 8 a TripoSR (`missing_objects.txt`): 5 sotto soglia e 3 forzati con `config.FORCE_GENERATE`.
+ 
+-Controllo in Blender su 3 asset (tazza, zaino, pianta): base a Y=0, origine al centro e altezza da tabella corrette in tutti e tre. Il fronte dello zaino risultava ruotato di 180°, da cui la correzione dello yaw (i `.glb` sono stati ricalcolati dalle mesh grezze). I colori per vertice sono visibili ma spenti. La tazza ha un'inclinazione nella mesh e fori sul retro; nella pianta il vaso è collassato in un sottovaso basso.
++Controllo in Blender su 3 asset (tazza, zaino, pianta): base a Y=0, origine al centro e altezza da tabella corrette in tutti e tre. Il fronte dello zaino risultava ruotato di 180°, da cui la correzione dello yaw (i `.glb` sono stati ricalcolati dalle mesh grezze). I colori per vertice sono visibili ma spenti. La tazza ha un'inclinazione nella mesh e fori sul retro; nella pianta il vaso è collassato in un sottovaso basso. Sui 3 oggetti forzati: la lampada non ha difetti evidenti; il monitor ha lo schermo staccato dal supporto; il tappeto è stato ricostruito come un angolo verticale alto 2 m (estensioni 1,79 × 2,00 × 1,63 m), da cui la lastra procedurale descritta nei limiti.
+ 
+-**Limiti:** il lato non visibile è ricostruito a stima (fori e superfici rumorose, soprattutto su oggetti con interni come le tazze); i colori sono per vertice, non texture, e risultano spenti; l'orientamento del fronte dipende dall'immagine generata e lo yaw è un valore unico per tutti gli oggetti; la scala viene dalla tabella delle altezze tipiche, con default 0,5 m per gli oggetti non elencati; senza GPU la generazione dal vivo non è garantita e la cache va preparata in anticipo; proporzioni interne errate (vasi, parti sottili) non sono correggibili da codice; con descrizioni brevi la soglia lascia passare anche asset sbagliati: su 9 oggetti accettati, "vintage brass desk lamp" punta a `brass_vase_02` (0,2686), "wool rug" a `coast_land_rocks_02` (0,2691) e "computer monitor" a `classic_laptop` (0,2546, a 0,0006 dalla soglia), e tra i nomi del catalogo non compaiono tappeti né monitor. Questi tre sono in `config.FORCE_GENERATE` e vanno sempre a TripoSR; la soglia (passo 8) non è cambiata. La lista è fatta a mano: va ricontrollata, guardando l'asset più vicino nella tabella di `--filter-missing`, sulle descrizioni del benchmark.
++**Limiti:** il lato non visibile è ricostruito a stima (fori e superfici rumorose, soprattutto su oggetti con interni come le tazze); i colori sono per vertice, non texture, e risultano spenti; l'orientamento del fronte dipende dall'immagine generata e lo yaw è un valore unico per tutti gli oggetti; la scala viene dalla tabella delle altezze tipiche, con default 0,5 m per gli oggetti non elencati; senza GPU la generazione dal vivo non è garantita e la cache va preparata in anticipo; proporzioni interne errate (vasi, parti sottili) non sono correggibili da codice; con descrizioni brevi la soglia lascia passare anche asset sbagliati: su 9 oggetti accettati, "vintage brass desk lamp" punta a `brass_vase_02` (0,2686), "wool rug" a `coast_land_rocks_02` (0,2691) e "computer monitor" a `classic_laptop` (0,2546, a 0,0006 dalla soglia), e tra i nomi del catalogo non compaiono tappeti né monitor. Questi tre sono in `config.FORCE_GENERATE` e vanno sempre a TripoSR; la soglia (passo 8) non è cambiata. La lista è fatta a mano: va ricontrollata, guardando l'asset più vicino nella tabella di `--filter-missing`, sulle descrizioni del benchmark. TripoSR parte da una vista frontale e ricostruisce i tappeti come muri verticali, quindi `rug` e `carpet` (`config.FLAT_OBJECTS_M`) si costruiscono come lastra procedurale di 2,0 × 1,4 × 0,015 m, senza GPU, con il colore preso dalla descrizione (beige se non ce n'è); il monitor, con schermo e supporto staccati, e in generale gli oggetti con parti sottili separate restano un limite non correggibile da codice.
+ 
+-**File:** `generate.py`, `generate_common.py`, `generate_mesh.py`, `generate_gpu.py`, `generate_selftest.py` (nuovi); aggiornati `config.py` (anche `FORCE_GENERATE`), `.gitignore`, `scene_objects.txt`, `missing_objects.txt`, `prove_terminale.bat`.
++**File:** `generate.py`, `generate_common.py`, `generate_mesh.py`, `generate_gpu.py`, `generate_selftest.py` (nuovi); aggiornati `config.py` (anche `FORCE_GENERATE` e `FLAT_OBJECTS_M`), `.gitignore`, `scene_objects.txt`, `missing_objects.txt`, `prove_terminale.bat`.
+ 
+ ### Passo 11: cache e versione finale di `resolve_asset`
+ 
+@@ -305,6 +305,7 @@ def resolve_asset(description: str) -> AssetResult:
+ - I percorsi restituiti da `convert` e `generate` devono essere **relativi**.
+ - Non salvare mai il mock in cache.
+ - Normalizza la descrizione con `generate_common.normalize_description` e usa il testo normalizzato per cache, `retrieve.search` e generazione: `--filter-missing` decide su quel testo (senza articolo, come le query con cui è stata calibrata la soglia). Con il testo grezzo le due decisioni possono differire e un oggetto pre-generato non verrebbe trovato.
++- `generate.from_text` non richiede la GPU per gli oggetti piatti (`generate_common.flat_slab_for(description)` non è `None`): li costruisce in locale.
+ - Se `generate_common.is_forced_generate(description)` è vero, vai a TripoSR anche se `score >= config.THRESHOLD` (stessa regola di `--filter-missing`). Anche in quel caso `similarity_score` resta il miglior score del catalogo.
+ - Carica modello e indice una sola volta. In esecuzione usa la CPU per CLIP, lasciando la GPU a Ollama e Blender.
+ 
+diff --git a/src/asset_pipeline/prove_terminale.bat b/src/asset_pipeline/prove_terminale.bat
+index 8d86893..64334f1 100644
+--- a/src/asset_pipeline/prove_terminale.bat
++++ b/src/asset_pipeline/prove_terminale.bat
+@@ -263,7 +263,7 @@ uv run python -c "import sys; from src.asset_pipeline.generate import from_text;
+ uv run python -c "import sys; from src.asset_pipeline.generate import from_text; print(from_text('bean bag').as_posix()); print([m for m in ('torch','diffusers','rembg','tsr') if m in sys.modules])"
+ REM Senza cache e senza GPU. Atteso: RuntimeError con messaggio chiaro (GPU CUDA mancante), non un crash di import
+ uv run python -c "from src.asset_pipeline.generate import from_text; from_text('a never generated chair')"
+-REM Tempi e VRAM dei meta.json. Atteso: oggetti 8, medie t_image_s 0.74 (max 3.065), t_rembg_s 1.49, t_triposr_s 3.59 (max 4.212), t_normalize_s 0.37, vram_peak_gb 4.14 (max 4.148)
++REM Tempi e VRAM dei meta.json. Atteso (11 meta.json, compresa la prova TripoSR del tappeto; se l'ultima cifra differisce vale l'output): oggetti 11, medie t_image_s 0.78 (max 3.065), t_rembg_s 1.52, t_triposr_s 3.53 (max 4.212), t_normalize_s 0.35, vram_peak_gb 4.14 (max 4.148)
+ uv run python -c "import json,glob,statistics as s; m=[json.load(open(p)) for p in glob.glob('data/asset_pipeline/generated/*/meta.json')]; print('oggetti', len(m)); [print(k, 'media', round(s.mean(x[k] for x in m if k in x),2), 'max', max(x[k] for x in m if k in x)) for k in ('t_image_s','t_rembg_s','t_triposr_s','t_normalize_s','vram_peak_gb')]"
+ 
+ 
+@@ -284,5 +284,17 @@ REM Atteso su Colab: Totale: 3 ok, 0 errori. In locale, nella radice del progett
+ Expand-Archive triposr_assets.zip -DestinationPath . -Force
+ REM Atteso: 8 righe, tutte da assets_cache/triposr/ (cache, senza torch)
+ uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\missing_objects.txt
+-REM Pivot dei 3 nuovi .glb. Atteso: min Y = 0, centro X/Z = 0, altezza 0.45 (lampada), 0.4 (monitor), lato lungo 2 (tappeto)
++REM Pivot dei 3 nuovi .glb. Atteso: min Y = 0, centro X/Z = 0, altezza 0.45 (lampada), 0.4 (monitor); il tappeto cambia al comando successivo (lastra)
+ uv run python -c "import glob, trimesh; [print(p, trimesh.load(p, force='scene').bounds.round(3).tolist()) for p in glob.glob('assets_cache/triposr/*.glb')]"
++
++
++REM Tappeto: TripoSR lo ricostruisce come muro verticale (2 m di altezza), ora e' una lastra procedurale, senza GPU
++REM Sostituisce il .glb di TripoSR in cache (stessa chiave). Atteso: riga "lastra" con wool_rug_2a06a197.glb e Totale: 1 ok, 0 errori
++uv run python -m src.asset_pipeline.generate --force "wool rug"
++REM Atteso: [[-1.0, 0.0, -0.7], [1.0, 0.015, 0.7]]
++uv run python -c "import trimesh; print(trimesh.load('assets_cache/triposr/wool_rug_2a06a197.glb', force='scene').bounds.round(3).tolist())"
++REM Senza GPU, un tappeto mai generato si costruisce comunque. Atteso: riga "lastra" con red_carpet_5a4e5e5b.glb; poi si cancella
++uv run python -m src.asset_pipeline.generate "a red carpet"
++Remove-Item assets_cache\triposr\red_carpet_5a4e5e5b.glb
++REM Selftest. Atteso: 34 controlli, 0 errori
++uv run python -m src.asset_pipeline.generate --selftest

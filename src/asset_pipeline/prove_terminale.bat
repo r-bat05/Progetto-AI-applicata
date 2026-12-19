@@ -276,7 +276,8 @@ REM Su Colab, una cella per comando. Si generano solo i 3 nuovi (descrizioni a r
 %cd Progetto-AI-applicata
 !git clone https://github.com/VAST-AI-Research/TripoSR.git third_party/TripoSR
 !pip install -q trimesh omegaconf einops imageio rembg onnxruntime accelerate "transformers<5" "diffusers<0.40" "huggingface-hub<1.0"
-!pip install -q git+https://github.com/tatsy/torchmcubes.git
+!pip install -q scikit-build-core pybind11
+!pip install -q --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
 !python -m src.asset_pipeline.generate "vintage brass desk lamp" "wool rug" "computer monitor"
 !zip -qr triposr_assets.zip assets_cache/triposr data/asset_pipeline/generated
 from google.colab import files; files.download("triposr_assets.zip")

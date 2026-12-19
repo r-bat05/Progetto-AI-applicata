@@ -227,3 +227,6 @@ __marimo__/
 /assets_cache/
 
 /third_party/
+
+# Cartelle 
+*.zip
