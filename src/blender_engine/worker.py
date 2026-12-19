@@ -83,31 +83,31 @@ def load_and_normalize_glb(mesh_path: str, scale_factor: float):
         bpy.ops.mesh.primitive_cube_add(size=1.0)
         return bpy.context.active_object
 
+    # Sgancia le mesh da eventuali nodi EMPTY genitori mantenendo posizione/scala nel mondo
     bpy.ops.object.select_all(action="DESELECT")
     for m in mesh_objs:
         m.select_set(True)
     bpy.context.view_layer.objects.active = mesh_objs[0]
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
 
+    # Rimuove luci, camere o empty inclusi dentro il .glb
     for o in other_objs:
         bpy.data.objects.remove(o, do_unlink=True)
 
+    # Unisce tutte le sotto-parti in un'unica mesh
     if len(mesh_objs) > 1:
         bpy.ops.object.join()
     obj = bpy.context.active_object
 
-    # Normalizza la dimensione massima a 1.0 m * scale_factor e mette il pivot alla base (bottom-center)
-    min_v, max_v = get_world_bbox(obj)
-    size = max_v - min_v
-    max_dim = max(size.x, size.y, size.z)
-    if max_dim > 1e-6:
-        norm_factor = scale_factor / max_dim
+    # Mantiene le dimensioni reali in metri del .glb, applicando solo scale_factor
+    if abs(scale_factor - 1.0) > 1e-6:
         obj.scale = (
-            obj.scale.x * norm_factor,
-            obj.scale.y * norm_factor,
-            obj.scale.z * norm_factor,
+            obj.scale.x * scale_factor,
+            obj.scale.y * scale_factor,
+            obj.scale.z * scale_factor,
         )
 
+    # Allinea il centro della base all'origine (0, 0, 0) e consolida la geometria
     min_v, max_v = get_world_bbox(obj)
     cx = (min_v.x + max_v.x) / 2.0
     cy = (min_v.y + max_v.y) / 2.0
