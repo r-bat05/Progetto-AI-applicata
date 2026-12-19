@@ -140,8 +140,8 @@ def _head_phrase(normalized: str) -> str:
     return normalized
 
 
-def size_for(description: str) -> tuple[str, float]:
-    """Misura obiettivo (modo, metri) dalla tabella config.TYPICAL_SIZE_M.
+def _main_noun_key(description: str, keys) -> str | None:
+    """Parola chiave (tra keys) del sostantivo principale della descrizione, o None.
 
     1) Si guarda solo la parte prima della prima preposizione ("a book on a table" ->
        "a book").
@@ -149,19 +149,36 @@ def size_for(description: str) -> tuple[str, float]:
        Vince quella che finisce piu' a destra: in inglese il sostantivo principale e'
        l'ultimo ("table lamp" e' una lampada). A parita' di fine vince la chiave piu'
        lunga ("side table" batte "table", "desk lamp" batte "lamp").
-    Nessuna corrispondenza -> config.DEFAULT_SIZE_M.
     """
     head = _head_phrase(normalize_description(description))
     best_key = None
     best_rank = (-1, -1)
-    for key in config.TYPICAL_SIZE_M:
+    for key in keys:
         for match in re.finditer(rf"\b{re.escape(key)}(?:s|es)?\b", head):
             rank = (match.end(), len(key))
             if rank > best_rank:
                 best_key, best_rank = key, rank
-    if best_key is None:
-        return config.DEFAULT_SIZE_M
-    return config.TYPICAL_SIZE_M[best_key]
+    return best_key
+
+
+def size_for(description: str) -> tuple[str, float]:
+    """Misura obiettivo (modo, metri) dalla tabella config.TYPICAL_SIZE_M.
+
+    Sostantivo principale come in _main_noun_key. Nessuna corrispondenza ->
+    config.DEFAULT_SIZE_M.
+    """
+    key = _main_noun_key(description, config.TYPICAL_SIZE_M)
+    return config.DEFAULT_SIZE_M if key is None else config.TYPICAL_SIZE_M[key]
+
+
+def flat_slab_for(description: str) -> tuple[float, float, float] | None:
+    """(lunghezza, spessore, larghezza) in metri se il sostantivo principale e' un oggetto
+    piatto di config.FLAT_OBJECTS_M (tappeto), altrimenti None.
+
+    "a rug under the table" e' piatto; "a table with a rug" no (il principale e' table).
+    """
+    key = _main_noun_key(description, config.TYPICAL_SIZE_M)
+    return config.FLAT_OBJECTS_M.get(key) if key is not None else None
 
 
 # --- Oggetti forzati su TripoSR

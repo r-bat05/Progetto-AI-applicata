@@ -86,6 +86,23 @@ FORCE_GENERATE: tuple[str, ...] = (
     "computer monitor",          # -> classic_laptop (0.2546): nel catalogo non ci sono monitor
 )
 
+# Oggetti piatti: TripoSR parte da una vista frontale e ricostruisce un tappeto come un muro
+# verticale (wool rug: 2 m di altezza). Si costruiscono quindi come lastra procedurale, senza
+# GPU: nome -> (lunghezza X, spessore Y, larghezza Z) in metri. Il nome e' una chiave di
+# TYPICAL_SIZE_M; vale se e' il sostantivo principale della descrizione.
+FLAT_OBJECTS_M: dict[str, tuple[float, float, float]] = {
+    "rug": (2.0, 0.015, 1.4),
+    "carpet": (2.0, 0.015, 1.4),
+}
+FLAT_DEFAULT_COLOR = (190, 172, 145)             # beige, se la descrizione non nomina un colore
+FLAT_COLORS: dict[str, tuple[int, int, int]] = {  # parola nella descrizione -> RGB
+    "red": (150, 40, 40), "blue": (50, 80, 150), "green": (60, 120, 70),
+    "grey": (140, 140, 140), "gray": (140, 140, 140), "black": (40, 40, 40),
+    "white": (235, 235, 230), "brown": (110, 75, 50), "beige": (200, 182, 150),
+    "cream": (230, 220, 190), "yellow": (210, 180, 60), "pink": (210, 140, 160),
+    "orange": (200, 110, 40), "purple": (110, 60, 130),
+}
+
 # Testo -> immagine (SD-Turbo)
 SD_MODEL_ID = "stabilityai/sd-turbo"
 SD_IMAGE_SIZE = 512

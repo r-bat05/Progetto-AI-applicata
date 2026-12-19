@@ -12,11 +12,11 @@ import numpy as np
 import trimesh
 
 from src.asset_pipeline import config
-from src.asset_pipeline.generate_common import (is_forced_generate, make_key,
+from src.asset_pipeline.generate_common import (flat_slab_for, is_forced_generate, make_key,
                                                 normalize_description, size_for)
 from src.asset_pipeline.generate_mesh import (_check_glb, _clean, _measure, _orient,
                                               _scale_to_target, _scene_bounds,
-                                              normalize_mesh)
+                                              build_flat_glb, normalize_mesh)
 
 
 # Estensioni (x, y, z) del corpo della mesh sintetica, senza il frammento
@@ -114,6 +114,33 @@ def selftest() -> bool:
             check(f"misura finale = tabella (rug: {rug_mode} {rug_m:g} m)",
                   abs(_measure(high_r - low_r, rug_mode) - rug_m) < 1e-4,
                   f"{_measure(high_r - low_r, rug_mode):.5f}")
+
+        # Oggetti piatti: lastra procedurale (nessuna GPU)
+        check("flat_slab_for: 'a wool rug' e 'a table rug' sono piatti, 'a table with a rug' no",
+              flat_slab_for("a wool rug") is not None and flat_slab_for("a table rug") is not None
+              and flat_slab_for("a table with a rug") is None)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            flat_out = Path(tmp) / "selftest_flat.glb"
+            build_flat_glb("a red wool rug", flat_out)
+            low_f, high_f = _scene_bounds(flat_out.read_bytes())
+            ext_f = high_f - low_f
+            length, thickness, width = config.FLAT_OBJECTS_M["rug"]
+            check("tappeto: estensioni = lastra (X lunga, Y sottile, Z larga)",
+                  np.allclose(ext_f, [length, thickness, width], atol=1e-4),
+                  f"{ext_f.round(4).tolist()}")
+            check("tappeto: base a Y=0 e centrato",
+                  abs(low_f[1]) < 1e-4 and abs(low_f[0] + high_f[0]) < 1e-4
+                  and abs(low_f[2] + high_f[2]) < 1e-4)
+            flat_mesh = trimesh.load(flat_out, force="mesh")
+            colors = np.asarray(flat_mesh.visual.vertex_colors)[:, :3]
+            check("tappeto: colore 'red' dalla descrizione",
+                  np.all(colors == config.FLAT_COLORS["red"]), f"{colors[0].tolist()}")
+            try:
+                build_flat_glb("a desk lamp", Path(tmp) / "no.glb")
+                refused = False
+            except ValueError:
+                refused = True
+            check("build_flat_glb rifiuta un oggetto non piatto", refused)
 
         # Il controllo deve rifiutare un .glb non centrato
         scaled, target = _scale_to_target(_orient(_clean(raw)), description)

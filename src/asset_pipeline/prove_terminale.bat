@@ -263,7 +263,7 @@ uv run python -c "import sys; from src.asset_pipeline.generate import from_text;
 uv run python -c "import sys; from src.asset_pipeline.generate import from_text; print(from_text('bean bag').as_posix()); print([m for m in ('torch','diffusers','rembg','tsr') if m in sys.modules])"
 REM Senza cache e senza GPU. Atteso: RuntimeError con messaggio chiaro (GPU CUDA mancante), non un crash di import
 uv run python -c "from src.asset_pipeline.generate import from_text; from_text('a never generated chair')"
-REM Tempi e VRAM dei meta.json. Atteso: oggetti 8, medie t_image_s 0.74 (max 3.065), t_rembg_s 1.49, t_triposr_s 3.59 (max 4.212), t_normalize_s 0.37, vram_peak_gb 4.14 (max 4.148)
+REM Tempi e VRAM dei meta.json. Atteso (11 meta.json, compresa la prova TripoSR del tappeto; se l'ultima cifra differisce vale l'output): oggetti 11, medie t_image_s 0.78 (max 3.065), t_rembg_s 1.52, t_triposr_s 3.53 (max 4.212), t_normalize_s 0.35, vram_peak_gb 4.14 (max 4.148)
 uv run python -c "import json,glob,statistics as s; m=[json.load(open(p)) for p in glob.glob('data/asset_pipeline/generated/*/meta.json')]; print('oggetti', len(m)); [print(k, 'media', round(s.mean(x[k] for x in m if k in x),2), 'max', max(x[k] for x in m if k in x)) for k in ('t_image_s','t_rembg_s','t_triposr_s','t_normalize_s','vram_peak_gb')]"
 
 
@@ -285,5 +285,17 @@ REM Atteso su Colab: Totale: 3 ok, 0 errori. In locale, nella radice del progett
 Expand-Archive triposr_assets.zip -DestinationPath . -Force
 REM Atteso: 8 righe, tutte da assets_cache/triposr/ (cache, senza torch)
 uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\missing_objects.txt
-REM Pivot dei 3 nuovi .glb. Atteso: min Y = 0, centro X/Z = 0, altezza 0.45 (lampada), 0.4 (monitor), lato lungo 2 (tappeto)
+REM Pivot dei 3 nuovi .glb. Atteso: min Y = 0, centro X/Z = 0, altezza 0.45 (lampada), 0.4 (monitor); il tappeto cambia al comando successivo (lastra)
 uv run python -c "import glob, trimesh; [print(p, trimesh.load(p, force='scene').bounds.round(3).tolist()) for p in glob.glob('assets_cache/triposr/*.glb')]"
+
+
+REM Tappeto: TripoSR lo ricostruisce come muro verticale (2 m di altezza), ora e' una lastra procedurale, senza GPU
+REM Sostituisce il .glb di TripoSR in cache (stessa chiave). Atteso: riga "lastra" con wool_rug_2a06a197.glb e Totale: 1 ok, 0 errori
+uv run python -m src.asset_pipeline.generate --force "wool rug"
+REM Atteso: [[-1.0, 0.0, -0.7], [1.0, 0.015, 0.7]]
+uv run python -c "import trimesh; print(trimesh.load('assets_cache/triposr/wool_rug_2a06a197.glb', force='scene').bounds.round(3).tolist())"
+REM Senza GPU, un tappeto mai generato si costruisce comunque. Atteso: riga "lastra" con red_carpet_5a4e5e5b.glb; poi si cancella
+uv run python -m src.asset_pipeline.generate "a red carpet"
+Remove-Item assets_cache\triposr\red_carpet_5a4e5e5b.glb
+REM Selftest. Atteso: 34 controlli, 0 errori
+uv run python -m src.asset_pipeline.generate --selftest

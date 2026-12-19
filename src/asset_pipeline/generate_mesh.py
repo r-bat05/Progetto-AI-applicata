@@ -7,14 +7,16 @@ Non si lancia direttamente. Si usa da (dalla radice del repository):
     uv run python -m src.asset_pipeline.generate --from-mesh mesh_grezza.ply "a bean bag"
 """
 import io
+import re
 from pathlib import Path
 
 import numpy as np
 import trimesh
 
 from src.asset_pipeline import config
-from src.asset_pipeline.generate_common import (_display_path, _write_atomic,
-                                                generated_path, size_for)
+from src.asset_pipeline.generate_common import (_display_path, _write_atomic, flat_slab_for,
+                                                generated_path, normalize_description,
+                                                size_for)
 
 
 # Matrice 4x4 TripoSR (Z-up) -> glTF (Y-up): (x, y, z) -> (-y, z, -x).
@@ -213,3 +215,38 @@ def from_raw_mesh(mesh_path, description: str, out_path: Path | None = None) -> 
     fuori dal repository).
     """
     return _from_raw_mesh_info(mesh_path, description, out_path)[0]
+
+
+# --- Oggetti piatti (tappeti): lastra procedurale, senza TripoSR
+
+
+def _flat_color(description: str) -> tuple[int, int, int]:
+    """Colore della lastra: la prima parola di config.FLAT_COLORS nella descrizione."""
+    words = re.findall(r"[a-z]+", normalize_description(description))
+    for word in words:
+        if word in config.FLAT_COLORS:
+            return config.FLAT_COLORS[word]
+    return config.FLAT_DEFAULT_COLOR
+
+
+def build_flat_glb(description: str, out_path: Path | None = None) -> Path:
+    """Costruisce il .glb di un oggetto piatto (tappeto) senza GPU. Sovrascrive out_path.
+
+    Lastra di config.FLAT_OBJECTS_M con colore per vertice, in metri, Y-up, base a Y=0,
+    centrata in X e Z. Il .glb e' controllato come quelli di TripoSR prima di essere
+    scritto. ValueError se la descrizione non e' un oggetto piatto. Restituisce il
+    percorso (relativo alla radice se nel repository).
+    """
+    slab = flat_slab_for(description)
+    if slab is None:
+        raise ValueError(f"{description!r} non e' un oggetto piatto (config.FLAT_OBJECTS_M)")
+    length, thickness, width = slab
+    mesh = trimesh.creation.box(extents=(length, thickness, width))
+    mesh.unmerge_vertices()                       # vertici separati: ombreggiatura piatta
+    rgba = np.array([*_flat_color(description), 255], dtype=np.uint8)
+    mesh.visual.vertex_colors = np.tile(rgba, (len(mesh.vertices), 1))
+    data = _pivot(mesh).export(file_type="glb")
+    _check_glb(data, ("longest", float(max(slab))))
+    target = Path(out_path) if out_path is not None else generated_path(description)
+    _write_atomic(target, data)
+    return _display_path(target)

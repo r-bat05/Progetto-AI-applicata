@@ -33,16 +33,16 @@ import trimesh
 
 from src.asset_pipeline import config
 from src.asset_pipeline.generate_common import (_display_path, _relative, _write_atomic,
-                                                build_prompt, generated_path,
-                                                is_forced_generate, make_key,
+                                                build_prompt, flat_slab_for,
+                                                generated_path, is_forced_generate, make_key,
                                                 normalize_description, seed_from_key,
                                                 size_for, work_dir)
 from src.asset_pipeline.generate_gpu import (_add_tsr_path, _detach, _load_sd,
                                              _new_rembg_session, _preprocess,
                                              _require_cuda, _run_pipeline,
                                              _text_to_images)
-from src.asset_pipeline.generate_mesh import (_from_raw_mesh_info, _orient, from_raw_mesh,
-                                              normalize_mesh)
+from src.asset_pipeline.generate_mesh import (_from_raw_mesh_info, _orient, build_flat_glb,
+                                              from_raw_mesh, normalize_mesh)
 from src.asset_pipeline.generate_selftest import selftest
 
 # Nomi pubblici: chi importava da generate continua a funzionare
@@ -79,8 +79,17 @@ def generate_batch(descriptions, force: bool = False) -> dict[str, Path | Except
         else:
             results[normalized] = None                   # tiene il posto nell'ordine
             pending.append(normalized)
-    if pending:
-        results.update(_run_pipeline(pending))
+    # Oggetti piatti (tappeti): lastra procedurale, senza GPU ne' TripoSR
+    flat = [text for text in pending if flat_slab_for(text) is not None]
+    for text in flat:
+        try:
+            results[text] = build_flat_glb(text)
+            print(f"lastra    : {results[text].as_posix()}  (oggetto piatto, senza TripoSR)")
+        except Exception as exc:  # noqa: BLE001 - un errore non ferma gli altri oggetti
+            results[text] = _detach(exc)
+    gpu_pending = [text for text in pending if text not in flat]
+    if gpu_pending:
+        results.update(_run_pipeline(gpu_pending))
     return results
 
 
@@ -88,8 +97,8 @@ def from_text(description: str, force: bool = False) -> Path:
     """Descrizione -> percorso relativo del .glb (come convert.from_polyhaven).
 
     Se il .glb e' in cache (e non force) risponde senza importare torch. Altrimenti
-    genera, e in caso di problemi solleva un'eccezione: il mock e' compito di
-    resolve_asset (passo 11).
+    genera (gli oggetti piatti, come i tappeti, senza GPU) e in caso di problemi solleva
+    un'eccezione: il mock e' compito di resolve_asset (passo 11).
     """
     normalized = normalize_description(description)
     target = generated_path(normalized)
@@ -169,6 +178,7 @@ def _print_dry_run(text: str) -> None:
     print(f"seed        : {seed_from_key(key)}")
     print(f"dimensione  : {mode} {meters:g} m")
     print(f"forzato     : {'si, sempre TripoSR' if is_forced_generate(text) else 'no'}")
+    print(f"forma       : {'lastra piatta, senza TripoSR' if flat_slab_for(text) else 'TripoSR'}")
     print(f"glb         : {_relative(generated_path(text)).as_posix()}")
     print(f"lavoro      : {_relative(work_dir(text)).as_posix()}")
     print()
