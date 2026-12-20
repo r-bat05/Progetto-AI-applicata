@@ -1,0 +1,37 @@
+# Passo 12a: 30 descrizioni per il test del Modulo 3. Formato: descrizione | intento
+# Intenti (solo informativi, un'incongruenza e' un avviso): catalog = Poly Haven,
+# generated = TripoSR da Colab, forced = FORCE_GENERATE, flat = lastra procedurale, any = nessuna ipotesi.
+# --- Scena da studio (14, da scene_objects.txt; esito noto da --filter-missing)
+wooden desk | catalog
+office chair | generated
+vintage brass desk lamp | forced
+wooden bookshelf | catalog
+potted plant | catalog
+wall clock | catalog
+wool rug | flat
+bean bag | generated
+ceramic mug | generated
+laptop | catalog
+computer monitor | forced
+computer keyboard | generated
+stack of books | catalog
+school backpack | generated
+# --- Catalogo: sinonimo, forma, nome esatto, materiale, frase lunga, quasi-confusione
+couch | catalog
+standing picture frame | catalog
+round coffee table | catalog
+metal trash can | catalog
+wicker basket | catalog
+grandfather clock | catalog
+television | catalog
+single bed with a wooden frame | catalog
+acoustic guitar | any
+# --- Assenti dal catalogo: difetti tipici di TripoSR e dimensioni non in tabella
+refrigerator | generated
+bicycle | generated
+toaster | generated
+teddy bear | generated
+skateboard | generated
+# --- Plurale, normalizzazione
+scented candles | any
+The Red Velvet Cushion. | any

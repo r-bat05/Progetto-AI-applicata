@@ -1,0 +1,8 @@
+# Oggetti del passo 12 da generare su Colab (T4). Uno per riga.
+refrigerator
+bicycle
+toaster
+teddy bear
+skateboard
+acoustic guitar
+scented candles
