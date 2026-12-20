@@ -9,6 +9,7 @@ Non si lancia direttamente. Si usa da step12_run (dalla radice del repository):
     uv run python -m src.asset_pipeline.step12_run --sections core
 """
 import json
+import logging
 import time
 from unittest.mock import patch
 
@@ -30,6 +31,13 @@ print(json.dumps({"mesh_path": result.mesh_path, "source": result.source,
                   "score": result.similarity_score, "cache": result.metadata.get("cache"),
                   "heavy": heavy}))
 """
+
+
+class _DropTracebacks(logging.Filter):
+    """Toglie i traceback dal log di api: il test riporta gia' il motivo di ogni mock."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return record.exc_info is None
 
 
 def _first_pass(report, descriptions, allow_mock):
@@ -60,7 +68,7 @@ def _first_pass(report, descriptions, allow_mock):
         if errors:
             for message in errors:
                 report.fail(SECTION, name, message)
-        else:
+        elif not is_mock:   # con --allow-mock il mock resta solo un avviso, non conta come ok
             report.ok(SECTION, name, f"{row['source']} {row['score']:.4f} {row['mesh_path']} "
                                      f"[{row['cache_first']}] {elapsed:.2f}s")
         for message in warnings:
@@ -204,7 +212,13 @@ def run(report, args, ctx) -> dict:
     descriptions = ctx["descriptions"]
     report.info("core_note", "t_first_s della prima voce include il caricamento di CLIP")
 
-    rows, results, colab_needed = _first_pass(report, descriptions, args.allow_mock)
+    api_log = logging.getLogger("src.asset_pipeline.api")
+    noise_filter = _DropTracebacks()
+    api_log.addFilter(noise_filter)
+    try:
+        rows, results, colab_needed = _first_pass(report, descriptions, args.allow_mock)
+    finally:
+        api_log.removeFilter(noise_filter)
     write_colab_needed(colab_needed)
     if colab_needed:
         report.warn(SECTION, "F2b", f"{len(colab_needed)} descrizioni da generare su Colab: "

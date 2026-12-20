@@ -14,7 +14,7 @@ ceramic mug | generated
 laptop | catalog
 computer monitor | forced
 computer keyboard | generated
-stack of books | catalog
+armchair | catalog
 school backpack | generated
 # --- Catalogo: sinonimo, forma, nome esatto, materiale, frase lunga, quasi-confusione
 couch | catalog
