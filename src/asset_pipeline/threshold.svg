@@ -1,0 +1,69 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='480' viewBox='0 0 760 480' font-family='sans-serif' font-size='12'>
+<rect width='760' height='480' fill='white'/>
+<text x='60' y='23' font-size='14' font-weight='bold'>val</text>
+<rect x='468.0' y='128.2' width='27.2' height='76.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='440.8' y='115.4' width='27.2' height='89.6' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='549.6' y='102.6' width='27.2' height='102.4' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='386.4' y='166.6' width='27.2' height='38.4' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='495.2' y='89.8' width='27.2' height='115.2' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='413.6' y='153.8' width='27.2' height='51.2' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='631.2' y='192.2' width='27.2' height='12.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='604.0' y='192.2' width='27.2' height='12.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='522.4' y='153.8' width='27.2' height='51.2' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='359.2' y='179.4' width='27.2' height='25.6' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='576.8' y='179.4' width='27.2' height='25.6' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='712.8' y='192.2' width='27.2' height='12.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='168.8' y='192.2' width='27.2' height='12.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='332.0' y='192.2' width='27.2' height='12.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='359.2' y='109.0' width='27.2' height='96.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='250.4' y='109.0' width='27.2' height='96.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='223.2' y='109.0' width='27.2' height='96.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='386.4' y='173.0' width='27.2' height='32.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='304.8' y='77.0' width='27.2' height='128.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='277.6' y='109.0' width='27.2' height='96.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='168.8' y='141.0' width='27.2' height='64.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='60.0' y='173.0' width='27.2' height='32.0' fill='#d62728' fill-opacity='0.55'/>
+<path d='M60,45V205H740' fill='none' stroke='black'/>
+<text x='54' y='49' text-anchor='end'>25%</text><text x='54' y='209' text-anchor='end'>0%</text>
+<text x='114.4' y='221' text-anchor='middle'>0.15</text>
+<text x='250.4' y='221' text-anchor='middle'>0.20</text>
+<text x='386.4' y='221' text-anchor='middle'>0.25</text>
+<text x='522.4' y='221' text-anchor='middle'>0.30</text>
+<text x='658.4' y='221' text-anchor='middle'>0.35</text>
+<line x1='397.2' x2='397.2' y1='37' y2='205' stroke='black' stroke-width='2' stroke-dasharray='5,4'/><text x='397.2' y='33' text-anchor='middle'>soglia 0.2540</text>
+<text x='740' y='21' text-anchor='end'><tspan fill='#1f77b4'>&#9632; con risposta</tspan>  <tspan fill='#d62728'>&#9632; assenti</tspan></text>
+<text x='400.0' y='237' text-anchor='middle'>score CLIP del primo risultato</text>
+<text x='60' y='263' font-size='14' font-weight='bold'>test</text>
+<rect x='658.4' y='419.4' width='27.2' height='25.6' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='522.4' y='342.6' width='27.2' height='102.4' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='495.2' y='368.2' width='27.2' height='76.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='440.8' y='317.0' width='27.2' height='128.0' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='468.0' y='342.6' width='27.2' height='102.4' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='413.6' y='381.0' width='27.2' height='64.0' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='631.2' y='432.2' width='27.2' height='12.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='304.8' y='432.2' width='27.2' height='12.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='604.0' y='432.2' width='27.2' height='12.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='386.4' y='419.4' width='27.2' height='25.6' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='359.2' y='406.6' width='27.2' height='38.4' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='576.8' y='419.4' width='27.2' height='25.6' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='549.6' y='432.2' width='27.2' height='12.8' fill='#1f77b4' fill-opacity='0.55'/>
+<rect x='304.8' y='317.0' width='27.2' height='128.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='277.6' y='285.0' width='27.2' height='160.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='386.4' y='381.0' width='27.2' height='64.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='250.4' y='381.0' width='27.2' height='64.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='332.0' y='413.0' width='27.2' height='32.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='196.0' y='381.0' width='27.2' height='64.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='223.2' y='413.0' width='27.2' height='32.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='359.2' y='381.0' width='27.2' height='64.0' fill='#d62728' fill-opacity='0.55'/>
+<rect x='168.8' y='413.0' width='27.2' height='32.0' fill='#d62728' fill-opacity='0.55'/>
+<path d='M60,285V445H740' fill='none' stroke='black'/>
+<text x='54' y='289' text-anchor='end'>25%</text><text x='54' y='449' text-anchor='end'>0%</text>
+<text x='114.4' y='461' text-anchor='middle'>0.15</text>
+<text x='250.4' y='461' text-anchor='middle'>0.20</text>
+<text x='386.4' y='461' text-anchor='middle'>0.25</text>
+<text x='522.4' y='461' text-anchor='middle'>0.30</text>
+<text x='658.4' y='461' text-anchor='middle'>0.35</text>
+<line x1='397.2' x2='397.2' y1='277' y2='445' stroke='black' stroke-width='2' stroke-dasharray='5,4'/><text x='397.2' y='273' text-anchor='middle'>soglia 0.2540</text>
+<text x='740' y='261' text-anchor='end'><tspan fill='#1f77b4'>&#9632; con risposta</tspan>  <tspan fill='#d62728'>&#9632; assenti</tspan></text>
+<text x='400.0' y='477' text-anchor='middle'>score CLIP del primo risultato</text>
+</svg>

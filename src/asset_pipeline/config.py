@@ -61,6 +61,11 @@ THRESHOLD_WEIGHTS_TAG: str | None = "finetuned-5dadb02918aa"
 THRESHOLD_METRICS_PATH = DATA_DIR / "threshold_metrics.json"
 THRESHOLD_PLOT_PATH = DATA_DIR / "threshold.svg"   # grafico per la relazione
 
+
+# Risultati per il Membro 4 e la relazione (passo 13): su Git, a differenza di data/
+METRICS_EXPORT_PATH = Path(__file__).resolve().parent / "metrics.json"
+THRESHOLD_PLOT_EXPORT_PATH = Path(__file__).resolve().parent / "threshold.svg"
+
 # In esecuzione CLIP gira su CPU: la GPU resta a Ollama e Blender
 INFERENCE_DEVICE = "cpu"
 
