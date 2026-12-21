@@ -117,7 +117,7 @@ def load_and_normalize_glb(mesh_path: str, scale_factor: float):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     return obj
 
 
@@ -142,6 +142,7 @@ def import_or_create_object(spec: dict):
     assign_material(obj, spec)
 
     rx, ry, rz = spec.get("rotation_deg", [0.0, 0.0, 0.0])
+    obj.rotation_mode = "XYZ"
     obj.rotation_euler = (math.radians(rx), math.radians(ry), math.radians(rz))
 
     px, py, pz = spec.get("position", [0.0, 0.0, 0.0])
