@@ -315,3 +315,12 @@ REM Il mock non e' stato salvato. Atteso: nessun file test_object / test_chair (
 Get-ChildItem assets_cache\results
 REM I percorsi sono relativi con "/" e il file esiste
 uv run python -c "from pathlib import Path; from src.asset_pipeline.api import resolve_asset; r = resolve_asset('a bean bag'); print(r.mesh_path, Path(r.mesh_path).is_file())"
+
+REM Passo 12a: test del Modulo 3 (30 descrizioni). Atteso: 0 errori (exit code 0)
+uv run python -m src.asset_pipeline.step12_run
+REM Solo 30 file + cache
+uv run python -m src.asset_pipeline.step12_run --sections core
+REM Solo fallimenti simulati (nessun download, nessuna GPU)
+uv run python -m src.asset_pipeline.step12_run --sections failures
+REM Senza download a freddo
+uv run python -m src.asset_pipeline.step12_run --cold-download 0
