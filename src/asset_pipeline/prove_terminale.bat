@@ -324,3 +324,19 @@ REM Solo fallimenti simulati (nessun download, nessuna GPU)
 uv run python -m src.asset_pipeline.step12_run --sections failures
 REM Senza download a freddo
 uv run python -m src.asset_pipeline.step12_run --cold-download 0
+
+REM Passo 12b: integrazione scrivania + lampada con il Modulo 1 (prima: commit, working tree pulito)
+REM Senza il Modulo A. Atteso: SKIP P1 e P2, codice 2
+uv run python -m src.asset_pipeline.step12_integration
+REM Sovrapposizione temporanea del Modulo A (mai git add -A finche' e' attiva)
+git fetch origin
+git checkout origin/feat/modulo-a-blender -- src/blender_engine
+REM Solo se Blender non e' nel percorso predefinito
+$env:BLENDER_PATH = "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
+REM Test. Atteso: 0 errori, codice 0
+uv run python -m src.asset_pipeline.step12_integration
+REM Ripristino. Atteso: git status pulito
+git reset -q HEAD -- src/blender_engine
+git checkout -- src/blender_engine/api.py
+git clean -fd src/blender_engine
+git status -sb
