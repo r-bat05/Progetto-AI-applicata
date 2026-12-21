@@ -311,11 +311,21 @@ def resolve_asset(description: str) -> AssetResult:
 
 ### Passo 12: test
 
-- [ ] Script con 30 descrizioni: ogni file esiste, si riapre con `trimesh`, ha la base a Y=0.
-- [ ] Seconda chiamata uguale: arriva dalla cache.
-- [ ] Rete assente o GPU assente: restituisce il mock senza crash.
-- [ ] Misura i tempi di ricerca, download e generazione.
-- [ ] Integra con il Modulo 1 usando una scrivania e una lampada.
+- [x] Script con 30 descrizioni: ogni file esiste, si riapre con `trimesh`, ha la base a Y=0.
+- [x] Seconda chiamata uguale: arriva dalla cache.
+- [x] Rete assente o GPU assente: restituisce il mock senza crash.
+- [x] Misura i tempi di ricerca, download e generazione.
+- [x] Integra con il Modulo 1 usando una scrivania e una lampada.
+
+**Cosa è stato fatto nel passo 12**
+
+**12a (`step12_run`):** 81 ok, 0 errori, 1 avviso. Delle 30 descrizioni, 14 vanno a Poly Haven, 16 a TripoSR (compreso il tappeto, costruito come lastra) e nessuna al mock. Le seconde chiamate arrivano tutte dalla cache (mediana 0,2 ms). I fallimenti simulati e la GPU realmente assente restituiscono il mock senza eccezioni.
+
+Tempi su CPU: avvio a freddo della ricerca 6,26 s, a regime 30,7 ms di mediana (p95 35,6 ms). Il download a freddo di due asset ha richiesto circa 1 s ciascuno. Generazione su T4 (19 `meta.json`): circa 5,9 s per oggetto, picco di VRAM 4,15 GB. L'avviso riguarda la rete assente: per un asset non in cache il mock arriva dopo almeno 30 s di tentativi.
+
+**12b (`step12_integration`):** 17 ok, 0 errori, con Blender 5.3.1 e il Modulo A del commit `85e70f7`, sovrapposto temporaneamente e non unito al branch. Le misure reali sono conservate (scrivania 2,000 × 0,947 × 0,787 m, lampada 0,305 × 0,302 × 0,450 m), la lampada poggia sul piano (scarto 0,0 cm) e mantiene i suoi colori. Render di 15,2 s, controllato a occhio.
+
+**Limiti:** il test verifica file e pivot, non la forma. Il frigorifero generato è inutilizzabile (0,01 × 0,50 × 0,03 m); tostapane, skateboard e bidone hanno dimensioni sospette, non corrette. "wooden desk" restituisce una scrivania di metallo (`metal_office_desk`): lo score misura la somiglianza, non garantisce materiale o oggetto corretti. La rotazione degli asset importati in Blender non è stata provata.
 
 ### Passo 13: risultati per il Membro 4 e consegna
 
