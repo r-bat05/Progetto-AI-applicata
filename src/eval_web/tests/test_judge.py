@@ -107,6 +107,34 @@ def test_retries_with_rising_temperature_then_succeeds(graph):
     assert temperatures == [0.0, 0.2, 0.4]
 
 
+class _Busy(Exception):
+    status_code = 429
+
+
+def test_rate_limit_is_retried_without_raising_temperature(graph):
+    temperatures = []
+
+    def chat(messages, temperature):
+        temperatures.append(temperature)
+        if len(temperatures) < 5:
+            raise _Busy()
+        return judgement()
+
+    assert judge.evaluate_render(PNG, "x", graph, chat=chat).status == "ok"
+    assert temperatures == [0.0] * 5
+
+
+def test_persistent_rate_limit_gives_up(graph):
+    calls = []
+
+    def chat(messages, temperature):
+        calls.append(1)
+        raise _Busy()
+
+    assert judge.evaluate_render(PNG, "x", graph, chat=chat).status == "unavailable"
+    assert len(calls) == len(judge.RETRY_WAITS_S) + 1
+
+
 def test_fail_open_is_declared(graph, tmp_path):
     for out in (run(graph, "garbage"), judge.evaluate_render(tmp_path / "no.png", "x", graph)):
         assert out.status == "unavailable" and out.feedback.is_valid

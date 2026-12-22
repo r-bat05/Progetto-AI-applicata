@@ -5,6 +5,7 @@ Configurazione (.env, tutte facoltative):
   VLM_TIMEOUT_S         secondi per tentativo (default 240)
   VLM_REASONING_EFFORT  default "none" (disattiva il thinking su Ollama); vuoto = non inviato
   VLM_UNCLEAR_POLICY    "pass" (default) o "fail"
+  VLM_MIN_INTERVAL_S    pausa minima tra due chiamate (default 0; utile con le API gratuite)
 """
 from __future__ import annotations
 
@@ -27,11 +28,15 @@ log = logging.getLogger(__name__)
 # Se il VLM non risponde, verify_render non blocca la pipeline (is_valid=True) ma lo
 # dichiara in fix_suggestion: i log del benchmark non vanno confusi con verifiche riuscite.
 SKIPPED_PREFIX = "VERIFICATION_SKIPPED"
-MAX_RETRIES = 2
+MAX_RETRIES = 2                       # risposta illeggibile o errore sconosciuto
+RETRY_WAITS_S = (5, 10, 15, 25, 35)   # attese per errori transitori: rete, 408, 429, 5xx
+MAX_WAIT_S = 60.0                     # tetto a un eventuale header retry-after
 MAX_FIX_CHARS = 600
 MAX_EXTRA_OBJECTS = 5
 
 Chat = Callable[[list[dict], float], str]
+
+_last_call_end: Optional[float] = None   # per VLM_MIN_INTERVAL_S
 
 _AUDIO_SUFFIXES = (".wav", ".mp3", ".m4a", ".flac", ".ogg")
 _REMOVAL = re.compile(r"\b(rimuov\w*|togli\w*|elimin\w*|cancell\w*|leva|remove\w*|delete\w*)\b", re.I)
@@ -108,7 +113,25 @@ def model_name() -> str:
     return os.getenv("VLM_MODEL") or MODEL
 
 
+def _pace() -> None:
+    """Distanzia le chiamate reali per non superare il limite di richieste al minuto."""
+    if _last_call_end is None:
+        return
+    gap = float(os.getenv("VLM_MIN_INTERVAL_S", "0")) - (time.monotonic() - _last_call_end)
+    if gap > 0:
+        time.sleep(gap)
+
+
 def _default_chat(messages: list[dict], temperature: float) -> str:
+    _pace()
+    try:
+        return _request(messages, temperature)
+    finally:
+        global _last_call_end
+        _last_call_end = time.monotonic()
+
+
+def _request(messages: list[dict], temperature: float) -> str:
     """Usa il client condiviso (llm_client.client), con timeout e retry gestiti qui."""
     from openai import BadRequestError
 
@@ -148,6 +171,53 @@ def _is_fatal(exc: Exception) -> bool:
     """Errori che un nuovo tentativo non risolve (modello inesistente, chiave errata...)."""
     status = getattr(exc, "status_code", None)
     return isinstance(status, int) and 400 <= status < 500 and status not in (408, 429)
+
+
+def _is_transient(exc: Exception) -> bool:
+    """Errori che di solito passano aspettando (limite di richieste, server occupato, rete)."""
+    from openai import APIConnectionError   # include APITimeoutError
+
+    status = getattr(exc, "status_code", None)
+    return (isinstance(exc, APIConnectionError)
+            or (isinstance(status, int) and (status in (408, 429) or status >= 500)))
+
+
+def _retry_delay(exc: Exception, wait: float) -> float:
+    """L'attesa prevista, o quella chiesta dal server (retry-after) se piu' lunga."""
+    response = getattr(exc, "response", None)
+    header = response.headers.get("retry-after") if response is not None else None
+    try:
+        asked = float(header or 0)
+    except ValueError:      # retry-after in formato data
+        asked = 0.0
+    return min(max(wait, asked), MAX_WAIT_S)
+
+
+def _ask(chat: Chat, messages: list[dict]) -> VLMJudgement:
+    """Chiama il VLM finche' risponde bene o i tentativi finiscono (in quel caso solleva)."""
+    waits = iter(RETRY_WAITS_S)
+    bad_answers = attempt = 0
+    while True:
+        attempt += 1
+        try:
+            # temperatura crescente solo per risposte illeggibili: a 0 si ripeterebbero identiche
+            return parse_judgement(chat(messages, 0.2 * bad_answers))
+        except Exception as exc:
+            log.warning("VLM, tentativo %d fallito: %s: %s", attempt, type(exc).__name__, exc)
+            if _is_fatal(exc):
+                raise
+            if _is_transient(exc):
+                wait = next(waits, None)
+                if wait is None:
+                    raise
+                delay = _retry_delay(exc, wait)
+                log.warning("Errore transitorio: nuovo tentativo tra %.0f s", delay)
+            else:
+                bad_answers += 1
+                if bad_answers > MAX_RETRIES:
+                    raise
+                delay = 1.0
+            time.sleep(delay)
 
 
 def _head_noun(text: str) -> str:
@@ -232,26 +302,15 @@ def evaluate_render(render_path: Path, user_prompt: str, graph: SceneGraph,
                     chat: Optional[Chat] = None) -> JudgeOutcome:
     """Come verify_render, ma riporta anche stato, verdetti grezzi e tempi. Non solleva."""
     started = time.monotonic()
-    error = ""
     try:
         # main.py passa il comando grezzo: se e' un file audio il testo non e' disponibile
         prompt = "" if user_prompt.strip().lower().endswith(_AUDIO_SUFFIXES) else user_prompt
         checks = collect_checks(graph)
         messages = messages_for(image_data_url(render_path), prompt, graph, checks)
-        for attempt in range(MAX_RETRIES + 1):
-            try:
-                # temperatura crescente: a 0 un JSON malformato si ripeterebbe identico
-                judgement = parse_judgement((chat or _default_chat)(messages, 0.2 * attempt))
-                return JudgeOutcome("ok", build_feedback(graph, checks, judgement, prompt),
-                                    judgement, duration_s=round(time.monotonic() - started, 2))
-            except Exception as exc:  # rete, timeout, JSON non valido
-                error = f"{type(exc).__name__}: {exc}"
-                log.warning("VLM, tentativo %d fallito: %s", attempt + 1, error)
-                if _is_fatal(exc):
-                    break
-                if attempt < MAX_RETRIES:
-                    time.sleep(1.0)
-    except Exception as exc:  # render mancante, client non configurato...
+        judgement = _ask(chat or _default_chat, messages)
+        return JudgeOutcome("ok", build_feedback(graph, checks, judgement, prompt),
+                            judgement, duration_s=round(time.monotonic() - started, 2))
+    except Exception as exc:  # VLM irraggiungibile, render mancante, client non configurato...
         error = f"{type(exc).__name__}: {exc}"
 
     log.error("Verifica saltata: %s", error)

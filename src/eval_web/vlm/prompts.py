@@ -12,8 +12,9 @@ Answer with JSON:
 - objects: one entry per listed object_id with visibility = visible | partial | not_visible.
 - relations: one entry per check_id with a short reason, then verdict = yes | no | unclear.
   Use "no" only when the image clearly contradicts the statement, "unclear" when you cannot tell.
-- requested_objects_not_seen: English nouns of physical objects that the user request asks to
-  add, place or have in the scene, that are NOT in the object list and NOT visible.
+- requested_objects_not_seen: physical objects that the user request asks to add, place or
+  have in the scene, that are NOT in the object list and NOT visible. Write each name in
+  ENGLISH, translating it if the request is in another language (e.g. "sedia" -> "chair").
   Never include objects the request asks to remove. Never include the camera, lens, lighting,
   colours, materials, the room, walls or floor. Usually this list is empty.
 
