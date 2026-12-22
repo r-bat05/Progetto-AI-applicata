@@ -329,7 +329,7 @@ Tempi su CPU: avvio a freddo della ricerca 6,26 s, a regime 30,7 ms di mediana (
 
 ### Passo 13: risultati per il Membro 4 e consegna
 
-- [ ] Esporta `metrics.json` (concorda il formato):
+- [x] Esporta `metrics.json` (concorda il formato):
 
 ```json
 {
@@ -341,8 +341,12 @@ Tempi su CPU: avvio a freddo della ricerca 6,26 s, a regime 30,7 ms di mediana (
 }
 ```
 
-- [ ] Scrivi nel README i comandi `uv run` per download, training e valutazione, e come ottenere i pesi.
-- [ ] Prepara la tua parte della relazione: dati, split, parametri, risultati, errori, limiti.
+- [x] Scrivi nel README i comandi `uv run` per download, training e valutazione, e come ottenere i pesi.
+- [x] Prepara la tua parte della relazione: dati, split, parametri, risultati, errori, limiti.
+
+**Cosa è stato fatto nel passo 13**
+
+`export_metrics.py` controlla la coerenza dei risultati, scrive `metrics.json` (Recall sulle query di test, curva di loss, soglia, 3 esempi, dettagli) e copia `threshold.svg`. Il README documenta i comandi; pesi, catalogo e `.glb` di TripoSR sono nella Release `modulo3-v1`. La relazione è in `relazione_modulo3.md`. Il formato di `metrics.json` è da confermare con il Membro 4.
 
 ## 3. Calendario
 
