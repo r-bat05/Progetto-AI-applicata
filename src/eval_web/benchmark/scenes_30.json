@@ -1,4 +1,4 @@
-{"version": 1, "scenes": [
+{"version": 2, "scenes": [
  {"scene_id": "S01", "category": "base", "trap": false, "notes": "",
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
@@ -11,7 +11,7 @@
  {"scene_id": "S02", "category": "base", "trap": false, "notes": "",
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
-    {"label": "chair", "keywords": ["chair"]}],
+    {"label": "chair", "keywords": ["chair", "armchair"]}],
   "turns": [
     {"command": "Metti una scrivania e una sedia davanti alla scrivania.",
      "expect": {"objects_present": ["desk", "chair"],
@@ -20,7 +20,7 @@
  {"scene_id": "S03", "category": "base", "trap": false, "notes": "",
   "objects": [
     {"label": "sofa", "keywords": ["sofa", "couch"]},
-    {"label": "plant", "keywords": ["plant"]}],
+    {"label": "plant", "keywords": ["plant", "houseplant"]}],
   "turns": [
     {"command": "Un divano con una pianta alla sua sinistra.",
      "expect": {"objects_present": ["sofa", "plant"],
@@ -40,7 +40,7 @@
  {"scene_id": "S05", "category": "base", "trap": false, "notes": "",
   "objects": [
     {"label": "bed", "keywords": ["bed"]},
-    {"label": "nightstand", "keywords": ["nightstand"]}],
+    {"label": "nightstand", "keywords": ["nightstand", "bedside table", "night table"]}],
   "turns": [
     {"command": "Una camera da letto con un letto e un comodino accanto.",
      "expect": {"objects_present": ["bed", "nightstand"],
@@ -48,7 +48,7 @@
         {"subject": "nightstand", "relation": "next_to", "target": "bed"}]}}]},
  {"scene_id": "S06", "category": "base", "trap": false, "notes": "",
   "objects": [
-    {"label": "cabinet", "keywords": ["cabinet"]},
+    {"label": "cabinet", "keywords": ["cabinet", "sideboard", "cupboard", "tv stand"]},
     {"label": "globe", "keywords": ["globe"]}],
   "turns": [
     {"command": "Un mobile basso con un mappamondo appoggiato in cima.",
@@ -67,8 +67,8 @@
  {"scene_id": "S08", "category": "base", "trap": false, "notes": "",
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
-    {"label": "laptop", "keywords": ["laptop"]},
-    {"label": "bin", "keywords": ["bin"]}],
+    {"label": "laptop", "keywords": ["laptop", "laptop computer", "notebook computer"]},
+    {"label": "bin", "keywords": ["bin", "trash can", "garbage can", "wastebasket", "waste basket"]}],
   "turns": [
     {"command": "Una scrivania con sopra un portatile, e un cestino vicino alla scrivania.",
      "expect": {"objects_present": ["desk", "laptop", "bin"],
@@ -80,8 +80,8 @@
     {"label": "desk", "keywords": ["desk"]},
     {"label": "books", "keywords": ["book"]},
     {"label": "lamp", "keywords": ["lamp"]},
-    {"label": "chair", "keywords": ["chair"]},
-    {"label": "plant", "keywords": ["plant"]}],
+    {"label": "chair", "keywords": ["chair", "armchair"]},
+    {"label": "plant", "keywords": ["plant", "houseplant"]}],
   "turns": [
     {"command": "Sulla scrivania c'è una pila di libri con sopra una lampada; davanti alla scrivania una sedia e alla sua sinistra una pianta.",
      "expect": {"objects_present": ["desk", "books", "lamp", "chair", "plant"],
@@ -93,10 +93,10 @@
  {"scene_id": "S10", "category": "spatial", "trap": false, "notes": "",
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
-    {"label": "laptop", "keywords": ["laptop"]},
+    {"label": "laptop", "keywords": ["laptop", "laptop computer", "notebook computer"]},
     {"label": "mug", "keywords": ["mug", "cup"]},
-    {"label": "plant", "keywords": ["plant"]},
-    {"label": "chair", "keywords": ["chair"]}],
+    {"label": "plant", "keywords": ["plant", "houseplant"]},
+    {"label": "chair", "keywords": ["chair", "armchair"]}],
   "turns": [
     {"command": "Scrivania con un portatile sopra e una tazza a destra del portatile, sempre sulla scrivania. A sinistra della scrivania una pianta, davanti una sedia.",
      "expect": {"objects_present": ["desk", "laptop", "mug", "plant", "chair"],
@@ -125,9 +125,9 @@
  {"scene_id": "S12", "category": "spatial", "trap": true, "notes": "il soggetto viene nominato dopo il riferimento",
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
-    {"label": "plant", "keywords": ["plant"]},
-    {"label": "bookshelf", "keywords": ["bookshelf", "bookcase"]},
-    {"label": "chair", "keywords": ["chair"]},
+    {"label": "plant", "keywords": ["plant", "houseplant"]},
+    {"label": "bookshelf", "keywords": ["bookshelf", "bookcase", "book shelf", "shelving unit"]},
+    {"label": "chair", "keywords": ["chair", "armchair"]},
     {"label": "globe", "keywords": ["globe"]}],
   "turns": [
     {"command": "A sinistra della scrivania c'è una pianta, dietro la scrivania una libreria, davanti una sedia e sopra la scrivania un mappamondo.",
@@ -140,10 +140,10 @@
  {"scene_id": "S13", "category": "spatial", "trap": false, "notes": "",
   "objects": [
     {"label": "bed", "keywords": ["bed"]},
-    {"label": "nightstand", "keywords": ["nightstand"]},
+    {"label": "nightstand", "keywords": ["nightstand", "bedside table", "night table"]},
     {"label": "lamp", "keywords": ["lamp"]},
     {"label": "clock", "keywords": ["clock"]},
-    {"label": "wardrobe", "keywords": ["wardrobe", "closet"]}],
+    {"label": "wardrobe", "keywords": ["wardrobe", "closet", "armoire"]}],
   "turns": [
     {"command": "Un letto con a destra un comodino; sul comodino una lampada e, alla sinistra della lampada, una sveglia. A sinistra del letto un armadio.",
      "expect": {"objects_present": ["bed", "nightstand", "lamp", "clock", "wardrobe"],
@@ -170,7 +170,7 @@
         {"subject": "window", "relation": "behind", "target": "table"}]}}]},
  {"scene_id": "S15", "category": "spatial", "trap": true, "notes": "inversione del punto di vista",
   "objects": [
-    {"label": "chair", "keywords": ["chair"]},
+    {"label": "chair", "keywords": ["chair", "armchair"]},
     {"label": "desk", "keywords": ["desk"]},
     {"label": "lamp", "keywords": ["lamp"]},
     {"label": "box", "keywords": ["box"]}],
@@ -184,10 +184,10 @@
         {"subject": "box", "relation": "right_of", "target": "lamp"}]}}]},
  {"scene_id": "S16", "category": "spatial", "trap": false, "notes": "",
   "objects": [
-    {"label": "cabinet", "keywords": ["cabinet"]},
+    {"label": "cabinet", "keywords": ["cabinet", "sideboard", "cupboard", "tv stand"]},
     {"label": "television", "keywords": ["television", "tv"]},
-    {"label": "speaker", "keywords": ["speaker"]},
-    {"label": "plant", "keywords": ["plant"]},
+    {"label": "speaker", "keywords": ["speaker", "loudspeaker"]},
+    {"label": "plant", "keywords": ["plant", "houseplant"]},
     {"label": "sofa", "keywords": ["sofa", "couch"]}],
   "turns": [
     {"command": "Un televisore sopra un mobile, una cassa a destra del mobile, una pianta a sinistra del mobile e un divano davanti al mobile.",
@@ -201,7 +201,7 @@
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
     {"label": "window", "keywords": ["window"]},
-    {"label": "chair", "keywords": ["chair"]},
+    {"label": "chair", "keywords": ["chair", "armchair"]},
     {"label": "lamp", "keywords": ["lamp"]},
     {"label": "books", "keywords": ["book"]}],
   "turns": [
@@ -245,7 +245,7 @@
  {"scene_id": "S20", "category": "spatial", "trap": false, "notes": "",
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
-    {"label": "monitor", "keywords": ["monitor"]},
+    {"label": "monitor", "keywords": ["monitor", "computer screen"]},
     {"label": "keyboard", "keywords": ["keyboard"]},
     {"label": "mug", "keywords": ["mug", "cup"]}],
   "turns": [
@@ -261,7 +261,7 @@
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
     {"label": "window", "keywords": ["window"]},
-    {"label": "chair", "keywords": ["chair"]},
+    {"label": "chair", "keywords": ["chair", "armchair"]},
     {"label": "lamp", "keywords": ["lamp"]}],
   "turns": [
     {"command": "Una stanza di studio con una scrivania di legno davanti a una finestra, una sedia davanti alla scrivania e una lampada sopra, luce del mattino.",
@@ -289,7 +289,7 @@
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
     {"label": "window", "keywords": ["window"]},
-    {"label": "chair", "keywords": ["chair"]},
+    {"label": "chair", "keywords": ["chair", "armchair"]},
     {"label": "lamp", "keywords": ["lamp"]}],
   "turns": [
     {"command": "Una scrivania con dietro una finestra, una sedia davanti e una lampada sopra.",
@@ -339,8 +339,8 @@
  {"scene_id": "S24", "category": "multiturn", "trap": false, "notes": "",
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
-    {"label": "chair", "keywords": ["chair"]},
-    {"label": "plant", "keywords": ["plant"]}],
+    {"label": "chair", "keywords": ["chair", "armchair"]},
+    {"label": "plant", "keywords": ["plant", "houseplant"]}],
   "turns": [
     {"command": "Una scrivania con una sedia davanti e una pianta alla sua destra.",
      "expect": {"objects_present": ["desk", "chair", "plant"],
@@ -355,9 +355,9 @@
  {"scene_id": "S25", "category": "multiturn", "trap": false, "notes": "",
   "objects": [
     {"label": "bed", "keywords": ["bed"]},
-    {"label": "nightstand", "keywords": ["nightstand"]},
+    {"label": "nightstand", "keywords": ["nightstand", "bedside table", "night table"]},
     {"label": "lamp", "keywords": ["lamp"]},
-    {"label": "wardrobe", "keywords": ["wardrobe", "closet"]}],
+    {"label": "wardrobe", "keywords": ["wardrobe", "closet", "armoire"]}],
   "turns": [
     {"command": "Un letto con un comodino a destra, una lampada sul comodino e un armadio a sinistra del letto.",
      "expect": {"objects_present": ["bed", "nightstand", "lamp", "wardrobe"],
@@ -396,10 +396,10 @@
       "state": {"camera_height": "higher"}}}]},
  {"scene_id": "S27", "category": "multiturn", "trap": false, "notes": "",
   "objects": [
-    {"label": "cabinet", "keywords": ["cabinet"]},
+    {"label": "cabinet", "keywords": ["cabinet", "sideboard", "cupboard", "tv stand"]},
     {"label": "globe", "keywords": ["globe"]},
     {"label": "clock", "keywords": ["clock"]},
-    {"label": "plant", "keywords": ["plant"]}],
+    {"label": "plant", "keywords": ["plant", "houseplant"]}],
   "turns": [
     {"command": "Un mobile con sopra un mappamondo, un orologio a destra del mobile e una pianta a sinistra.",
      "expect": {"objects_present": ["cabinet", "globe", "clock", "plant"],
@@ -416,7 +416,7 @@
  {"scene_id": "S28", "category": "multiturn", "trap": false, "notes": "",
   "objects": [
     {"label": "desk", "keywords": ["desk"]},
-    {"label": "laptop", "keywords": ["laptop"]},
+    {"label": "laptop", "keywords": ["laptop", "laptop computer", "notebook computer"]},
     {"label": "lamp", "keywords": ["lamp"]}],
   "turns": [
     {"command": "Una scrivania con un portatile sopra.",
@@ -439,7 +439,7 @@
       "state": {"lighting_preset": "studio", "materials": {"lamp": "brushed_brass", "desk": "black_metal"}}}}]},
  {"scene_id": "S29", "category": "multiturn", "trap": false, "notes": "",
   "objects": [
-    {"label": "wardrobe", "keywords": ["wardrobe", "closet"]},
+    {"label": "wardrobe", "keywords": ["wardrobe", "closet", "armoire"]},
     {"label": "mirror", "keywords": ["mirror"]},
     {"label": "basket", "keywords": ["basket"]}],
   "turns": [
@@ -462,7 +462,7 @@
  {"scene_id": "S30", "category": "multiturn", "trap": false, "notes": "",
   "objects": [
     {"label": "sofa", "keywords": ["sofa", "couch"]},
-    {"label": "plant", "keywords": ["plant"]},
+    {"label": "plant", "keywords": ["plant", "houseplant"]},
     {"label": "box", "keywords": ["box"]}],
   "turns": [
     {"command": "Un divano con una pianta a sinistra e una scatola davanti.",

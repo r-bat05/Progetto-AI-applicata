@@ -114,6 +114,31 @@ def _calibrate(args) -> int:
     return 0 if report["n_evaluated"] else 2
 
 
+def _bench_eval(args) -> int:
+    from .benchmark.metrics import build_report
+    from .benchmark.report import format_scene, format_summary
+    try:
+        report = build_report(args.batch)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    if report["batch"].get("mode") == "mock":
+        print("*** DATI DI PROVA (mock): i numeri NON sono risultati sperimentali ***\n")
+    if args.scene:
+        text = format_scene(report, args.scene.upper())
+        if text is None:
+            print(f"Scena {args.scene} non presente in {args.batch}", file=sys.stderr)
+            return 1
+        print(text)
+        return 0
+    out = args.out or args.batch / "results.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(format_summary(report))
+    print(f"\nRisultati completi: {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
@@ -145,6 +170,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cases", type=Path, default=MODULE_DIR / "fixtures" / "calibration" / "calibration.json")
     p.add_argument("--out", type=Path, default=REPO_ROOT / "data" / "calibration" / "results.json")
     p.set_defaults(run=_calibrate)
+
+    bench = sub.add_parser("bench", help="benchmark sulle 30 scene").add_subparsers(
+        dest="bench_command", required=True)
+    p = bench.add_parser("eval", help="calcola le metriche dai log di un batch")
+    p.add_argument("batch", type=Path, help="cartella con baseline/ e verified/")
+    p.add_argument("--out", type=Path, help="default: <batch>/results.json")
+    p.add_argument("--scene", help="mostra il dettaglio di una scena (es. S09), senza scrivere file")
+    p.set_defaults(run=_bench_eval)
 
     args = parser.parse_args(argv)
     if args.command == "verify" and not args.case and None in (args.image, args.graph, args.prompt):

@@ -16,7 +16,7 @@ def test_composition(dataset):
 
 @pytest.mark.parametrize("damage, message", [
     (lambda d: d.scenes[0].final.relations[0].__setattr__("target", "ghost"), "non presente"),
-    (lambda d: d.scenes[0].objects[0].keywords.append("lam"), "keyword ambigue"),
+    (lambda d: d.scenes[0].objects[0].keywords.append("lamp"), "keyword ambigue"),
     (lambda d: d.scenes[8].final.relations.pop(2), "senza alcuna relazione"),
     (lambda d: d.scenes.pop(), "categorie attese"),
 ])

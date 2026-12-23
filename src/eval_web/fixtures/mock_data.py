@@ -63,6 +63,7 @@ def layout(labels: list[str], relations: list[tuple[str, str, str]]) -> dict[str
                 else:
                     axis, sign = AXIS[relation]
                     p[axis] = t[axis] + sign * ((ts[axis] + size[axis]) / 2 + GAP)
+                    p[1 - axis] = t[1 - axis]      # allineato al riferimento, o urta i vicini
             pos[label] = (round(p[0], 4), round(p[1], 4), round(p[2], 4))
             pending.remove(label)
     return pos

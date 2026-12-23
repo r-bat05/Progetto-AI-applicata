@@ -1,7 +1,8 @@
 """Schema e validatore del dataset di benchmark (ground-truth).
 
 La ground-truth usa LABEL (es. "lamp"), non id: gli id li sceglie il Modulo B.
-L'aggancio label -> oggetto del grafo avviene tramite `keywords` (in inglese).
+L'aggancio label -> oggetto del grafo avviene tramite `keywords` (in inglese), confrontate
+con il nome principale di descrizione o id (vedi geometry_eval.match_objects).
 `expect` e' CUMULATIVO: elenca tutto cio' che deve valere dopo quel turno.
 """
 from __future__ import annotations
@@ -162,7 +163,8 @@ def validate_dataset(ds: Dataset) -> list[str]:
             if k != k.lower().strip():
                 errors.append(f"{sid}: keyword non normalizzata '{k}'")
             errors += [f"{sid}: keyword ambigue '{k}' ({label}) / '{k2}' ({l2})"
-                       for l2, k2 in keywords if l2 != label and k in k2]
+                       for l2, k2 in keywords
+                       if l2 != label and k2.split()[-len(k.split()):] == k.split()]
         for i in range(len(scene.turns)):
             errors += _check_turn(scene, i, set(labels))
 
