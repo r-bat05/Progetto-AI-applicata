@@ -2,6 +2,9 @@
 Ogni membro puo' scrivere quello che vuole nella propria cartella,
 purche' esponga ESATTAMENTE queste funzioni (nel file api.py del modulo).
 """
+
+# api.py espone funzioni semplici con questi nomi e parametri, senza self
+
 from pathlib import Path
 from typing import Callable, Optional, Protocol, Union
 from .contracts import (AssetResult, SceneActionPlan, SceneGraph, VLMFeedback)
@@ -12,8 +15,9 @@ AssetResolver = Callable[[str], AssetResult]
 class BlenderEngine(Protocol):          # Membro 1  -> src/blender_engine/api.py
     def apply_plan(self, graph: SceneGraph, plan: SceneActionPlan,
                    resolver: AssetResolver) -> SceneGraph: ...
-    def render_scene(self, graph: SceneGraph) -> tuple[SceneGraph, Path, Path]:
-        """-> (grafo con bbox reali, render.png, scene.glb)"""
+    def render_scene(self, graph: SceneGraph, output_dir: Path,
+                     tag: str = "step") -> tuple[SceneGraph, Path, Path]:
+        """-> (grafo con bbox reali, output_dir/f'{tag}.png', output_dir/f'{tag}.glb')"""
 
 
 class VoiceAgent(Protocol):             # Membro 2  -> src/voice_agent/api.py
