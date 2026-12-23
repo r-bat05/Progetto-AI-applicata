@@ -2,7 +2,8 @@ import pytest
 
 from src.contracts import SceneGraph, SceneObject
 from src.eval_web.benchmark.geometry_eval import (Box, GeoTol, check_relation, collisions,
-                                                  evaluate_turn, floating, match_objects)
+                                                  evaluate_turn, floating, head_phrase,
+                                                  match_objects)
 from src.eval_web.benchmark.schema import GTObject, load_dataset
 from src.eval_web.fixtures.mock_data import graph_for
 
@@ -84,6 +85,24 @@ def test_matching_is_one_to_one():
     matched = match_objects(gts, g)
     assert (matched["desk"].id, matched["lamp"].id) == ("desk_01", "lamp_01")
 
+@pytest.mark.parametrize("description, head", [
+    ("floor lamp next to the sofa", "lamp"),
+    ("stool beside the sofa", "stool"),
+    ("lamp behind the desk", "lamp"),
+    ("vase atop the table", "vase"),
+    ("desk made of wood", "desk"),
+    ("built-in wardrobe", "wardrobe"),
+    ("south-facing window", "window"),
+])
+def test_position_phrases_do_not_change_the_head_noun(description, head):
+    assert head_phrase(description)[-1] == head
+
+
+def test_reference_object_in_a_description_is_not_stolen():
+    gts = [GTObject(label="sofa", keywords=["sofa"]), GTObject(label="lamp", keywords=["lamp"])]
+    g = graph(obj("lamp_01", "floor lamp next to the sofa"), obj("sofa_01", "gray sofa"))
+    matched = match_objects(gts, g)
+    assert (matched["sofa"].id, matched["lamp"].id) == ("sofa_01", "lamp_01")
 
 def test_collisions_and_floating():
     g = graph(DESK, obj("a_01", "box", (0.6, 0, 0)), obj("b_01", "box", (0, 0, 0.75)),

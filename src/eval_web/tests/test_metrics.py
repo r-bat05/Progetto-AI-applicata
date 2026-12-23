@@ -71,6 +71,11 @@ def test_incomplete_run_counts_as_failed(batch):
     crashed = evaluate_run(SCENES["S21"], rows, "baseline", completed=False)
     assert not crashed.success and len(crashed.turns) == 3
 
+def test_failed_final_render_is_incomplete(batch):
+    rows = logs(batch, "baseline", "S21")
+    rows[-1] = rows[-1].model_copy(update={"graph_after": None})
+    run = evaluate_run(SCENES["S21"], rows, "baseline")
+    assert not run.completed and not run.success
 
 def test_skipped_verification_is_reported(batch):
     rows = logs(batch, "verified", "S01")

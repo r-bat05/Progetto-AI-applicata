@@ -21,7 +21,12 @@ STATUSES: tuple[Status, ...] = ("satisfied", "violated", "missing_object", "not_
 
 # asse (0 = x, 1 = y) e segno dello scarto soggetto - riferimento
 _DIRECTIONS = {"left_of": (0, -1), "right_of": (0, 1), "in_front_of": (1, -1), "behind": (1, 1)}
-_CLAUSE = re.compile(r"\b(?:with|in|on|for|and|near|under|from|that)\b|,")
+# Parole dopo cui il nome principale e' finito. I composti col trattino ("built-in",
+# "south-facing") restano interi.
+_CLAUSE = re.compile(
+    r"(?<![\w-])(?:with|in|on|onto|for|and|near|under|underneath|beneath|from|that|next|beside"
+    r"|behind|between|by|facing|against|above|below|over|atop|inside|to|at|made\s+(?:of|out))"
+    r"(?![\w-])|,")
 _COLLECTIVES = {"stack", "pile", "set", "chest", "group", "row", "bunch", "pair", "collection"}
 
 

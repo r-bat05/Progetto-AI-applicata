@@ -60,7 +60,8 @@ def evaluate_run(scene: BenchmarkScene, logs: list[RunLog], mode: str, repeat: i
         if not 1 <= entry.turn <= len(scene.turns):
             raise ValueError(f"{scene.scene_id}: turno {entry.turn} non previsto dal dataset")
         by_turn.setdefault(entry.turn, []).append(entry)
-    completed = completed and len(by_turn) == len(scene.turns)
+    completed = (completed and len(by_turn) == len(scene.turns)
+                 and by_turn[len(scene.turns)][-1].graph_after is not None)     # render fallito
 
     turns: list[TurnEval] = []
     previous = None
