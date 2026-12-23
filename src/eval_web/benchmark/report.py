@@ -66,6 +66,10 @@ def format_summary(report: dict) -> str:
         lines.append(f"Rilevamento errori del VLM (contro la geometria): precision "
                      f"{_percent(d['precision'])}, recall {_percent(d['recall'])} "
                      f"(tp {d['tp']}, fp {d['fp']}, fn {d['fn']}, tn {d['tn']})")
+    incomplete = sum(a["incomplete"] for a in summary.values())
+    if incomplete:
+        lines.append(f"\nATTENZIONE: {incomplete} esecuzioni incomplete (fallite o interrotte): "
+                     "rilancia `bench run --batch-id ... --resume` prima di leggere i numeri.")
     skipped = sum(a["vlm_skipped"] for a in summary.values())
     if skipped:
         lines.append(f"\nATTENZIONE: {skipped} verifiche saltate (VLM non raggiungibile): "

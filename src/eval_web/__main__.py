@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -139,6 +140,45 @@ def _bench_eval(args) -> int:
     return 0
 
 
+def _bench_run(args) -> int:
+    from .benchmark import runner
+    out = args.out.resolve()                      # prima del chdir
+    if args.pipeline == "real":
+        os.chdir(REPO_ROOT)                       # A risolve i mesh relativi alla cartella corrente
+        try:
+            pipeline = runner.real_pipeline()
+        except ImportError as exc:
+            print(f"Moduli A/B/C non importabili ({exc}): unisci i loro branch a questo.", file=sys.stderr)
+            return 1
+    else:
+        from .benchmark.mock_pipeline import mock_pipeline
+        pipeline = mock_pipeline()
+    batch_id = args.batch_id or datetime.now().strftime("%Y%m%d-%H%M%S")
+    batch_dir = out / batch_id
+    try:
+        scenes = runner.select_scenes([s.strip().upper() for s in args.scenes.split(",") if s.strip()]
+                                      if args.scenes else None)
+        modes = tuple(m.strip() for m in args.modes.split(","))
+        if not set(modes) <= set(runner.MODES):
+            raise ValueError(f"--modes: valori ammessi {', '.join(runner.MODES)}")
+        self_ignored_dir(out)
+        print(f"Batch: {batch_dir}  (pipeline {args.pipeline})")
+        result = runner.run_batch(pipeline, batch_dir, scenes, modes, args.repeats,
+                                  args.max_corrections, args.resume, progress=print)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print(f"\nInterrotto. Riprendi con: --batch-id {batch_id} --resume", file=sys.stderr)
+        return 130
+    print(f"\nCompletate {result.done}, fallite {result.failed}, saltate {result.skipped}.")
+    if result.failed or result.aborted:
+        print(f"Rilancia con: --batch-id {batch_id} --resume", file=sys.stderr)
+    else:
+        print(f"Metriche: python -m src.eval_web bench eval {batch_dir}")
+    return 2 if result.failed or result.aborted else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
@@ -173,6 +213,20 @@ def main(argv: list[str] | None = None) -> int:
 
     bench = sub.add_parser("bench", help="benchmark sulle 30 scene").add_subparsers(
         dest="bench_command", required=True)
+    p = bench.add_parser("run", help="esegue le scene senza e con il ciclo VLM")
+    p.add_argument("--pipeline", choices=("real", "mock"), required=True,
+                   help="real = moduli A/B/C/D veri; mock = pipeline finta, solo per provare il runner")
+    p.add_argument("--batch-id", help="nome del batch (default: data-ora); obbligatorio con --resume")
+    p.add_argument("--out", type=Path, default=None,
+                   help="default: data/runs (real) oppure data/mock_runs (mock)")
+    p.add_argument("--scenes", help="elenco separato da virgole, es. S01,S09,S21 (default: tutte)")
+    p.add_argument("--modes", default="baseline,verified")
+    p.add_argument("--repeats", type=int, default=1)
+    p.add_argument("--max-corrections", type=int, default=None,
+                   help=f"correzioni per turno in verified (default {2}, o quello del batch con --resume)")
+    p.add_argument("--resume", action="store_true", help="salta le esecuzioni gia' complete")
+    p.set_defaults(run=_bench_run)
+
     p = bench.add_parser("eval", help="calcola le metriche dai log di un batch")
     p.add_argument("batch", type=Path, help="cartella con baseline/ e verified/")
     p.add_argument("--out", type=Path, help="default: <batch>/results.json")
@@ -180,6 +234,13 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(run=_bench_eval)
 
     args = parser.parse_args(argv)
+    if args.command == "bench" and args.bench_command == "run":
+        if args.resume and not args.batch_id:
+            parser.error("--resume richiede --batch-id")
+        if args.repeats < 1 or (args.max_corrections is not None and args.max_corrections < 0):
+            parser.error("--repeats deve essere >= 1 e --max-corrections >= 0")
+        if args.out is None:
+            args.out = REPO_ROOT / "data" / ("runs" if args.pipeline == "real" else "mock_runs")
     if args.command == "verify" and not args.case and None in (args.image, args.graph, args.prompt):
         parser.error("verify richiede --case oppure --image, --graph e --prompt")
     return args.run(args)

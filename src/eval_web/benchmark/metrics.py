@@ -16,6 +16,7 @@ from typing import Optional
 from ...contracts import RunLog
 from ..vlm.calibration import _cell, _scores
 from ..vlm.judge import SKIPPED_PREFIX
+from .batch_files import STATUS_FILE, read_status
 from .geometry_eval import STATUSES, GeoTol, TurnEval, evaluate_turn
 from .schema import BenchmarkScene, load_dataset
 
@@ -119,6 +120,9 @@ def load_batch(batch_dir: Path, tol: GeoTol = GeoTol()) -> list[RunEval]:
     scenes = {s.scene_id: s for s in load_dataset().scenes}
     results: list[RunEval] = []
     for mode in MODES:
+        # se il runner ha scritto status.jsonl, e' completa solo un'esecuzione segnata 'done'
+        status_path = batch / mode / STATUS_FILE
+        status = read_status(status_path)
         for folder in sorted(p for p in (batch / mode).glob("*") if p.is_dir()):
             scene = scenes.get(folder.name)
             if scene is None:
@@ -127,8 +131,9 @@ def load_batch(batch_dir: Path, tol: GeoTol = GeoTol()) -> list[RunEval]:
             runs = read_log(log_path, mode) if log_path.exists() else {}
             for run_id, logs in (runs or {"": []}).items():
                 match = _REPEAT.search(run_id)
+                done = not status_path.exists() or status.get(run_id, {}).get("status") == "done"
                 results.append(evaluate_run(scene, logs, mode, int(match[1]) if match else 1,
-                                            tol=tol))
+                                            completed=done, tol=tol))
     if not results:
         raise ValueError(f"nessuna esecuzione trovata in {batch}")
     return results
