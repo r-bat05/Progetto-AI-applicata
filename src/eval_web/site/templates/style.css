@@ -39,3 +39,8 @@ table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid var(--line); }
 tbody tr { cursor: pointer; }
 model-viewer::part(default-progress-bar) { display: none; }
+.page { padding: 1rem; max-width: 70rem; margin: auto; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 1rem; }
+.charts section { min-width: 0; }
+.page .attempts { margin-top: 1rem; }
+td button { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; }

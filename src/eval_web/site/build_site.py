@@ -13,6 +13,7 @@ from typing import Iterable, Optional
 from ...contracts import Action, RunLog
 from ..paths import REPO_ROOT, rel_posix
 from ..vlm.judge import SKIPPED_PREFIX
+from .dashboard import dashboard_data
 from .graph_diff import diff_graphs
 
 log = logging.getLogger(__name__)
@@ -202,12 +203,15 @@ def _sessions(files: list[Path], out: Path, wanted: Optional[set[str]],
 
 
 def build_site(sources: Iterable[Path], out: Path, sessions: Optional[set[str]] = None,
-               mock: bool = False, glb_sessions: Optional[set[str]] = None) -> int:
+               mock: bool = False, glb_sessions: Optional[set[str]] = None,
+               bench: Optional[Path] = None, calibration: Optional[Path] = None,
+               clip_metrics: Optional[Path] = None) -> int:
     """Genera il sito in `out` e ritorna il numero di sessioni."""
-    files = _log_files(sources)
+    files = _log_files([*sources, bench] if bench else sources)
     out = Path(out)
     if out.exists() and any(out.iterdir()) and not (out / MARKER).is_file():
         raise ValueError(f"{out} non e' vuota e non e' un sito generato: non la tocco")
+    dashboard = dashboard_data(bench, calibration, clip_metrics)    # prima di toccare `out`
     out.mkdir(parents=True, exist_ok=True)
     (out / MARKER).write_text("generato da `python -m src.eval_web site`\n", encoding="utf-8")
     for name in ("assets", "data"):
@@ -221,7 +225,10 @@ def build_site(sources: Iterable[Path], out: Path, sessions: Optional[set[str]] 
     size = sum(p.stat().st_size for p in (out / "data" / "glb").iterdir())
     if size > GLB_WARNING_BYTES:
         log.warning("modelli 3D incorporati: %.0f MB; limita con --glb-sessions", size / 2**20)
-    payload = {"mock": mock or any(s["mock"] for s in found), "sessions": found}
+    bench_mock = bool(dashboard["benchmark"] and dashboard["benchmark"]["mock"])
+    payload = {"mock": mock or bench_mock or any(s["mock"] for s in found), "sessions": found}
+    (out / "data" / "bench.js").write_text(
+        "window.BENCH = " + json.dumps(dashboard, ensure_ascii=False) + ";\n", encoding="utf-8")
     (out / "data" / "sessions.js").write_text(
         "window.SITE = " + json.dumps(payload, ensure_ascii=False) + ";\n", encoding="utf-8")
     return len(found)

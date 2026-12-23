@@ -182,8 +182,13 @@ def _bench_run(args) -> int:
 def _site(args) -> int:
     from .site.build_site import build_site
     wanted = set(args.sessions.split(",")) if args.sessions else None
+    glb = set(args.glb_sessions.split(",")) if args.glb_sessions else None
+    if not args.runs and not args.bench:
+        print("indica i log con --runs e/o un batch con --bench", file=sys.stderr)
+        return 1
     try:
-        count = build_site(args.runs, args.out, wanted, args.mock)
+        count = build_site(args.runs, args.out, wanted, args.mock, glb,
+                           args.bench, args.calibration, args.clip_metrics)
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 1
@@ -209,9 +214,13 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(run=_make_calibration)
 
     p = sub.add_parser("site", help="genera le pagine HTML dai log")
-    p.add_argument("--runs", type=Path, nargs="+", required=True, help="cartelle o file di log")
+    p.add_argument("--runs", type=Path, nargs="+", default=[], help="cartelle o file di log")
+    p.add_argument("--bench", type=Path, help="batch per la dashboard (cartella con baseline/ e verified/)")
+    p.add_argument("--calibration", type=Path, default=REPO_ROOT / "data" / "calibration" / "results.json")
+    p.add_argument("--clip-metrics", type=Path, help="JSON del Modulo C (epochs, recall)")
     p.add_argument("--out", type=Path, default=REPO_ROOT / "deliverable_html")
     p.add_argument("--sessions", help="run_id da includere, separati da virgole (default: tutti)")
+    p.add_argument("--glb-sessions", help="run_id di cui includere il modello 3D (default: tutti)")
     p.add_argument("--mock", action="store_true", help="forza il banner DATI DI PROVA")
     p.set_defaults(run=_site)
 
