@@ -28,3 +28,14 @@ audio { width: 100%; }
 dialog { padding: 0; border: 0; max-width: 95vw; }
 dialog img { display: block; max-width: 95vw; max-height: 90vh; min-width: min(900px, 95vw); object-fit: contain; }
 @media (max-width: 45rem) { .layout { grid-template-columns: 1fr; } #list { max-height: 30vh; } }
+.viewer { padding: 1rem; max-width: 60rem; margin: auto; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .5rem; }
+.bar select { max-width: 100%; }
+.bar input { flex: 1; width: auto; min-width: 8rem; }
+select, button { font: inherit; padding: .3rem .6rem; }
+model-viewer { display: block; width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); }
+.scroll { max-height: 18rem; overflow: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid var(--line); }
+tbody tr { cursor: pointer; }
+model-viewer::part(default-progress-bar) { display: none; }

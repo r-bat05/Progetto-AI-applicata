@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flythrough 3D</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><a href="index.html">Sessioni</a><a href="viewer.html" aria-current="page">Viewer 3D</a><span>Benchmark (in arrivo)</span></nav>
+<p id="banner" hidden>DATI DI PROVA: non sono risultati sperimentali.</p>
+<main class="viewer">
+  <div class="bar">
+    <select id="session" aria-label="Sessione"></select>
+    <select id="turn" aria-label="Turno"></select>
+  </div>
+  <p id="message" role="status"></p>
+  <model-viewer id="mv" camera-controls disable-tap interaction-prompt="none"
+    min-camera-orbit="-Infinity 0deg 0m" max-camera-orbit="Infinity 180deg 40m"
+    min-field-of-view="1deg" max-field-of-view="150deg"></model-viewer>
+  <div class="bar">
+    <button id="play" type="button">Play</button>
+    <button id="reset" type="button">Reset</button>
+    <input id="time" type="range" step="any" aria-label="Fotogramma">
+    <output id="frame"></output>
+  </div>
+  <div class="scroll"><table><thead><tr><th>Frame</th><th>Posizione (m)</th><th>Bersaglio (m)</th><th>Focale (mm)</th></tr></thead><tbody id="keys"></tbody></table></div>
+</main>
+<script src="data/sessions.js"></script>
+<script src="vendor/model-viewer-umd.min.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>

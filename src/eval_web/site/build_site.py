@@ -1,10 +1,12 @@
 """Log RunLog -> sito statico apribile con doppio clic (file://)."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import logging
 import shutil
+import struct
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -15,6 +17,7 @@ from .graph_diff import diff_graphs
 
 log = logging.getLogger(__name__)
 TEMPLATES = Path(__file__).resolve().parent / "templates"
+GLB_WARNING_BYTES = 8 * 1024 * 1024
 MARKER = ".site-build"          # solo una cartella con questo file puo' essere ripulita
 
 
@@ -56,8 +59,8 @@ def _is_mock(path: Path) -> bool:
     return False
 
 
-def _copy_asset(stored: Optional[str], assets: Path) -> Optional[str]:
-    """Copia un PNG/WAV nel sito e ritorna il percorso relativo; None se manca."""
+def _resolve(stored: Optional[str]) -> Optional[Path]:
+    """Percorso di un file citato nel log; None se assente."""
     if not stored:
         return None
     source = Path(stored.replace("\\", "/"))
@@ -66,9 +69,63 @@ def _copy_asset(stored: Optional[str], assets: Path) -> Optional[str]:
     if not source.is_file():
         log.warning("file mancante: %s", stored)
         return None
-    name = hashlib.sha1(source.read_bytes()).hexdigest()[:16] + source.suffix.lower()
+    return source
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha1(data).hexdigest()[:16]
+
+
+def _copy_asset(stored: Optional[str], assets: Path) -> Optional[str]:
+    """Copia un PNG/WAV nel sito e ritorna il percorso relativo; None se manca."""
+    source = _resolve(stored)
+    if source is None:
+        return None
+    name = _digest(source.read_bytes()) + source.suffix.lower()
     shutil.copyfile(source, assets / name)
     return f"assets/{name}"
+
+
+def _aspect(stored: Optional[str]) -> float:
+    """Larghezza / altezza del render, letta dall'intestazione PNG (4:3 se manca)."""
+    source = _resolve(stored)
+    if source is not None:
+        with source.open("rb") as handle:
+            head = handle.read(24)
+        if len(head) == 24 and head.startswith(b"\x89PNG"):
+            width, height = struct.unpack(">II", head[16:24])
+            if width and height:
+                return width / height
+    return 4 / 3
+
+
+def _embed_glb(stored: Optional[str], folder: Path) -> Optional[str]:
+    """GLB in base64 dentro un .js (fetch di file locali e' bloccato su file://)."""
+    source = _resolve(stored)
+    if source is None:
+        return None
+    data = source.read_bytes()
+    name = _digest(data)
+    target = folder / f"{name}.js"
+    if not target.exists():
+        target.write_text(f'window.GLB = window.GLB || {{}};\nGLB["{name}"] = '
+                          f'"{base64.b64encode(data).decode("ascii")}";\n', encoding="ascii")
+    return name
+
+
+def _view(row: RunLog, glb_folder: Optional[Path]) -> dict:
+    """Dati del viewer 3D: modello e camera dell'ultimo tentativo del turno."""
+    graph = row.graph_after
+    if graph is None:
+        return {"glb": None, "aspect": 4 / 3, "keyframes": [],
+                "camera": {"position": [0, -4, 2], "target": [0, 0, 0.8], "focal_mm": 35}}
+    return {
+        "glb": _embed_glb(row.glb_path, glb_folder) if glb_folder else None,
+        "aspect": _aspect(row.render_path),
+        "camera": {"position": graph.camera_position, "target": graph.camera_target,
+                   "focal_mm": graph.camera_focal_mm},
+        "keyframes": [k.model_dump() for k in graph.flythrough_keyframes],
+    }
 
 
 def _action(action: Action) -> str:
@@ -108,7 +165,8 @@ def _attempt(row: RunLog, assets: Path) -> dict:
     }
 
 
-def _sessions(files: list[Path], assets: Path, wanted: Optional[set[str]]) -> list[dict]:
+def _sessions(files: list[Path], out: Path, wanted: Optional[set[str]],
+              glb_wanted: Optional[set[str]]) -> list[dict]:
     sessions = []
     single: dict[str, list[RunLog]] = {}        # main.py: un file per turno, stesso run_id
     groups: list[tuple[Path, str, list[RunLog]]] = []
@@ -128,10 +186,15 @@ def _sessions(files: list[Path], assets: Path, wanted: Optional[set[str]]) -> li
         if wanted and run_id not in wanted:
             continue
         turns: dict[int, dict] = {}
+        last: dict[int, RunLog] = {}
+        glb_folder = out / "data" / "glb" if glb_wanted is None or run_id in glb_wanted else None
         for row in sorted(rows, key=lambda r: (r.turn, r.attempt)):
             turn = turns.setdefault(row.turn, {"turn": row.turn, "command": row.user_command,
                                                "attempts": []})
-            turn["attempts"].append(_attempt(row, assets))
+            turn["attempts"].append(_attempt(row, out / "assets"))
+            last[row.turn] = row
+        for number, row in last.items():
+            turns[number]["view"] = _view(row, glb_folder)
         sessions.append({"id": run_id, "source": rel_posix(path), "mock": _is_mock(path),
                          "verification": rows[0].verification_enabled,
                          "turns": list(turns.values())})
@@ -139,7 +202,7 @@ def _sessions(files: list[Path], assets: Path, wanted: Optional[set[str]]) -> li
 
 
 def build_site(sources: Iterable[Path], out: Path, sessions: Optional[set[str]] = None,
-               mock: bool = False) -> int:
+               mock: bool = False, glb_sessions: Optional[set[str]] = None) -> int:
     """Genera il sito in `out` e ritorna il numero di sessioni."""
     files = _log_files(sources)
     out = Path(out)
@@ -150,11 +213,14 @@ def build_site(sources: Iterable[Path], out: Path, sessions: Optional[set[str]] 
     for name in ("assets", "data"):
         shutil.rmtree(out / name, ignore_errors=True)
         (out / name).mkdir()
-    found = _sessions(files, out / "assets", sessions)
+    (out / "data" / "glb").mkdir()
+    found = _sessions(files, out, sessions, glb_sessions)
     if not found:
         raise ValueError("nessuna sessione valida nei percorsi indicati")
-    for template in TEMPLATES.iterdir():
-        shutil.copyfile(template, out / template.name)
+    shutil.copytree(TEMPLATES, out, dirs_exist_ok=True)
+    size = sum(p.stat().st_size for p in (out / "data" / "glb").iterdir())
+    if size > GLB_WARNING_BYTES:
+        log.warning("modelli 3D incorporati: %.0f MB; limita con --glb-sessions", size / 2**20)
     payload = {"mock": mock or any(s["mock"] for s in found), "sessions": found}
     (out / "data" / "sessions.js").write_text(
         "window.SITE = " + json.dumps(payload, ensure_ascii=False) + ";\n", encoding="utf-8")
