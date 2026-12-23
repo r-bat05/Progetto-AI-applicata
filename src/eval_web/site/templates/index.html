@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sessioni a voce</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><a href="index.html" aria-current="page">Sessioni</a><span>Viewer 3D (in arrivo)</span><span>Benchmark (in arrivo)</span></nav>
+<p id="banner" hidden>DATI DI PROVA: non sono risultati sperimentali.</p>
+<div class="layout">
+  <aside>
+    <input id="filter" type="search" placeholder="Cerca per id o comando" aria-label="Cerca sessioni">
+    <ul id="list"></ul>
+  </aside>
+  <main id="session"></main>
+</div>
+<dialog id="zoom"><img alt="Render ingrandito"></dialog>
+<script src="data/sessions.js"></script>
+<script src="sessions.js"></script>
+</body>
+</html>

@@ -179,6 +179,18 @@ def _bench_run(args) -> int:
     return 2 if result.failed or result.aborted else 0
 
 
+def _site(args) -> int:
+    from .site.build_site import build_site
+    wanted = set(args.sessions.split(",")) if args.sessions else None
+    try:
+        count = build_site(args.runs, args.out, wanted, args.mock)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    print(f"{count} sessioni. Apri {args.out / 'index.html'}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
@@ -195,6 +207,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, default=MODULE_DIR / "fixtures" / "calibration")
     p.add_argument("--engine", choices=("eevee", "cycles"), default="eevee")
     p.set_defaults(run=_make_calibration)
+
+    p = sub.add_parser("site", help="genera le pagine HTML dai log")
+    p.add_argument("--runs", type=Path, nargs="+", required=True, help="cartelle o file di log")
+    p.add_argument("--out", type=Path, default=REPO_ROOT / "deliverable_html")
+    p.add_argument("--sessions", help="run_id da includere, separati da virgole (default: tutti)")
+    p.add_argument("--mock", action="store_true", help="forza il banner DATI DI PROVA")
+    p.set_defaults(run=_site)
 
     p = sub.add_parser("verify", help="verifica un render col VLM")
     p.add_argument("--case", help="caso di calibrazione (es. c01), al posto delle tre opzioni sotto")

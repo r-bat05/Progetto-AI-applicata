@@ -1,0 +1,30 @@
+:root { color-scheme: light dark; --bg: #eef0f2; --panel: #fff; --ink: #1c2329; --muted: #5d6972;
+  --line: #ccd3d9; --accent: #1f5f99; --ok: #1d7a46; --bad: #b3332b; --warn: #8a6100; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #171b1f; --panel: #21272d; --ink: #e5e9ec; --muted: #9ba7b0; --line: #38424b;
+    --accent: #7db8ee; --ok: #6fcb95; --bad: #f0877f; --warn: #e0b45a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+nav { display: flex; gap: 1.5rem; padding: .75rem 1rem; background: var(--panel); border-bottom: 1px solid var(--line); }
+nav a { color: var(--accent); font-weight: 600; }
+nav span { color: var(--muted); }
+#banner { margin: 0; padding: .4rem 1rem; color: var(--warn); border-bottom: 2px solid var(--warn); font-weight: 600; }
+.layout { display: grid; grid-template-columns: minmax(12rem, 18rem) 1fr; gap: 1rem; padding: 1rem; }
+input { width: 100%; padding: .4rem; font: inherit; }
+#list { list-style: none; padding: 0; max-height: 80vh; overflow: auto; }
+#list button { width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: .4rem; cursor: pointer; }
+#list button[aria-current="true"] { background: var(--panel); border-left: 3px solid var(--accent); }
+main { min-width: 0; }
+.turn { margin-bottom: 2rem; }
+.attempts { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+.attempt { background: var(--panel); border: 1px solid var(--line); padding: .75rem; overflow-wrap: anywhere; }
+.attempt img { width: 100%; cursor: zoom-in; }
+.valid, .added { color: var(--ok); }
+.invalid, .error, .removed { color: var(--bad); }
+.skipped { color: var(--warn); }
+.off, small { color: var(--muted); }
+audio { width: 100%; }
+dialog { padding: 0; border: 0; max-width: 95vw; }
+dialog img { display: block; max-width: 95vw; max-height: 90vh; min-width: min(900px, 95vw); object-fit: contain; }
+@media (max-width: 45rem) { .layout { grid-template-columns: 1fr; } #list { max-height: 30vh; } }
