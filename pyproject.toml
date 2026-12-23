@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-voice = ["faster-whisper>=1.0", "sounddevice>=0.4"]
+voice = ["faster-whisper>=1.0", "av<19", "sounddevice>=0.4"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
