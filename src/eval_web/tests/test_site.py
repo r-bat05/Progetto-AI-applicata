@@ -6,7 +6,7 @@ import pytest
 from src.eval_web import __main__ as cli
 from src.eval_web.site.dashboard import clip_metrics
 
-# stesso formato di src/asset_pipeline/metrics.json (export_metrics.py del Modulo C)
+# stesso formato di src/asset_pipeline/metrics/metrics.json (export_metrics.py del Modulo C)
 MODULE_C = {"baseline": {"recall@1": 0.78, "recall@5": 0.9},
             "finetuned": {"recall@1": 0.84, "recall@5": 0.9},
             "loss_curve": [{"epoch": 0, "train": None, "val": 0.19},

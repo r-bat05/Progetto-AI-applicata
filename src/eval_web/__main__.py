@@ -257,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--bench", type=Path, help="batch per la dashboard (cartella con baseline/ e verified/)")
     p.add_argument("--calibration", type=Path, default=CALIBRATION_RESULTS)
     p.add_argument("--clip-metrics", type=Path, default=CLIP_METRICS,
-                   help="metrics.json del Modulo C (default: src/asset_pipeline/metrics.json)")
+                   help="metrics.json del Modulo C (default: src/asset_pipeline/metrics/metrics.json)")
     p.add_argument("--out", type=Path, default=REPO_ROOT / "deliverable_html")
     p.add_argument("--sessions", help="run_id da includere, separati da virgole (default: tutti)")
     p.add_argument("--glb-sessions", help="run_id di cui includere il modello 3D (default: tutti)")

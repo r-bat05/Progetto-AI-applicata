@@ -15,7 +15,7 @@ Prova del 24/12 (A dbcb3eb, poi C 931dc16, poi B 4f81d80, sopra il Modulo D con 
 
 Dopo l'unione i test di D passano (204), `session` registra con i Moduli A e B veri (LLM e VLM simulati,
 asset in fallback `mock` perche' nella prova mancavano torch e trimesh) e la Dashboard legge
-`src/asset_pipeline/metrics.json`.
+`src/asset_pipeline/metrics/metrics.json`.
 
 ## Membro 1 (Modulo A): patch in `fix_modulo_A.patch`
 | Problema | Effetto |

@@ -124,7 +124,7 @@ Aggiungete `--runs data/sessions/demo1 data/sessions/demo2`. Il comando rifiuta,
 - file citati nei log ma assenti (cartella del batch o della sessione spostata).
 
 `site` e `deliverable` leggono da soli `data/calibration/results.json` e
-`src/asset_pipeline/metrics.json` (branch del Modulo C). Se uno manca, la sezione risulta
+`src/asset_pipeline/metrics/metrics.json` (branch del Modulo C). Se uno manca, la sezione risulta
 "Non disponibile" e `deliverable` lo segnala. Il modello 3D entra solo per le sessioni dimostrative e per quelle in
 `--glb-sessions`, per non appesantire Git. Poi fate commit di `deliverable_html/`.
 
