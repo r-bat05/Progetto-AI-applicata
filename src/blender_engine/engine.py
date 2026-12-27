@@ -1,7 +1,10 @@
 import os
 import subprocess
 from pathlib import Path
+from dotenv import load_dotenv
 from ..contracts import SceneGraph
+
+load_dotenv()  # altrimenti BLENDER_PATH scritto nel .env viene ignorato
 
 BLENDER_BIN = os.getenv(
     "BLENDER_PATH",
@@ -9,164 +12,50 @@ BLENDER_BIN = os.getenv(
 )
 WORKER_SCRIPT = Path(__file__).with_name("worker.py").resolve()
 
-
+# Cos'è il rendering? In questo contesto, il rendering è il processo di generazione di un'immagine 2D (PNG) o di un file 3D (GLB) a partire dal grafo della scena 3D. Il rendering calcola le posizioni reali degli oggetti, le luci, le ombre e le texture, producendo un output visivo che rappresenta la scena come apparirebbe in un ambiente reale.
+# Per fare il rendering abbiamo bisogno di avviare Blender in un sottoprocesso separato, perché il rendering è un'operazione pesante e richiede l'accesso alle librerie di Blender. La funzione render_scene() si occupa di avviare questo processo e restituire i risultati.
 def render_scene(
-    graph: SceneGraph,
-    output_dir: Path = Path("outputs/latest"),
-    tag: str = "step",
+    graph: SceneGraph, # preso in input da apply_plan() in api.py, contiene la rappresentazione logica della scena 3D aggiornata con le azioni del piano. Non contiene ancora le posizioni reali degli oggetti, che saranno calcolate da Blender durante il rendering.
+    output_dir: Path = Path("outputs/latest"), # cartella in cui salvare i file di output generati da Blender, come il PNG renderizzato e il GLB della scena. Il valore di default è "outputs/latest", ma può essere sovrascritto per test o esecuzioni multiple.
+    tag: str = "step", # tag opzionale per distinguere i file di output generati in diverse fasi del processo. Ad esempio, si possono avere "step1", "step2", ecc. per salvare i risultati intermedi. È solo un nome di file e non influisce sul contenuto della scena.
 ) -> tuple[SceneGraph, Path, Path]:
-    repo_root = Path.cwd().resolve()
+    repo_root = Path.cwd().resolve() # ricava il percorso assoluto della cartella di lavoro corrente (cwd) e lo risolve in un percorso canonico. Questo è utile per costruire percorsi assoluti dei file di input e output, evitando problemi legati a percorsi relativi o simbolici.
     output_dir = output_dir.resolve()
-    output_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True) # crea la cartella di output (e le eventuali sottocartelle mancanti) senza sollevare errori se la directory esiste già. In questo modo, Blender può scrivere i file di output senza problemi.
 
-    # Salva i percorsi relativi originali per mantenere pulito il SceneGraph restituito
-    original_paths = {obj.id: obj.mesh_path for obj in graph.objects}
+    original_paths = {obj.id: obj.mesh_path for obj in graph.objects} # crea un dizionario che mappa gli ID degli oggetti presenti nel grafo della scena ai loro percorsi originali dei file .glb. Questo è utile per ripristinare i percorsi originali dopo il rendering, poiché Blender potrebbe modificare i percorsi durante l'elaborazione.
 
-    payload = graph.model_dump(mode="json")
-    for obj_dict in payload["objects"]:
+    payload = graph.model_dump(mode="json") # serializza il grafo della scena in un dizionario JSON-like (payload) che può essere facilmente scritto su disco e letto da Blender. Questo payload contiene tutte le informazioni necessarie per ricostruire la scena 3D in Blender, comprese le proprietà degli oggetti, le relazioni spaziali e i percorsi dei file .glb.
+    for obj_dict in payload["objects"]: # itera su tutti gli oggetti presenti nel payload della scena e verifica se il percorso del file .glb (mesh_path) è relativo. Se lo è, lo converte in un percorso assoluto risolvendo il percorso relativo rispetto alla cartella radice del repository (repo_root). In questo modo, Blender riceve percorsi assoluti dei file .glb, evitando problemi di risoluzione dei percorsi durante il rendering.
         mp = obj_dict.get("mesh_path")
         if mp and not Path(mp).is_absolute():
             obj_dict["mesh_path"] = str((repo_root / mp).resolve())
 
     import json
-    input_json = output_dir / f"{tag}_input.json"
-    input_json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    input_json = output_dir / f"{tag}_input.json" # crea un percorso per il file JSON di input che sarà scritto nella cartella di output. Il nome del file include il tag specificato, ad esempio "step_input.json", per distinguere i file di input generati in diverse fasi del processo.
+    input_json.write_text(json.dumps(payload, indent=2), encoding="utf-8") # scrive il payload serializzato in formato JSON nel file di input. Il parametro indent=2 rende il JSON leggibile con un'indentazione di 2 spazi, facilitando il debug e la verifica del contenuto del file.
 
     cmd = [
         BLENDER_BIN,
         "--background",
+        "--python-exit-code",
+        "1", # senza, un errore del worker esce con codice 0 e non viene intercettato da subprocess.run(). Serve a far capire a worker.py che deve eseguire il rendering della scena. In pratica, è un flag che indica al worker di procedere con l'elaborazione.
         "--python",
-        str(WORKER_SCRIPT),
+        str(WORKER_SCRIPT), # indica a Blender di eseguire lo script worker.py utilizzando il proprio interprete Python interno. Questo script contiene la logica per leggere il file JSON di input, ricostruire la scena 3D, calcolare le posizioni reali degli oggetti e scrivere i file di output (PNG e GLB).
         "--",
-        str(input_json),
-        str(output_dir),
+        str(input_json), # passa il percorso del file JSON di input come argomento a worker.py, che sarà eseguito all'interno di Blender. Worker.py leggerà questo file per ricostruire la scena 3D e calcolare le posizioni reali degli oggetti.
+        str(output_dir), # passa il percorso della cartella di output come argomento a worker.py, che sarà eseguito all'interno di Blender. Worker.py scriverà i file di output (PNG e GLB) in questa cartella.
         tag,
     ]
     subprocess.run(cmd, check=True)
 
+    # adesso che Blender ha terminato l'elaborazione, leggiamo il file JSON aggiornato generato da worker.py, che contiene le posizioni reali degli oggetti calcolate durante il rendering. Ripristiniamo i percorsi originali dei file .glb per garantire che il grafo della scena aggiornato mantenga i riferimenti corretti agli asset originali.
     updated_json = output_dir / f"{tag}_updated.json"
     updated_data = json.loads(updated_json.read_text(encoding="utf-8"))
     for obj_dict in updated_data["objects"]:
         if obj_dict["id"] in original_paths:
             obj_dict["mesh_path"] = original_paths[obj_dict["id"]]
 
-    updated_graph = SceneGraph.model_validate(updated_data)
-    return updated_graph, output_dir / f"{tag}.png", output_dir / f"{tag}.glb"
-
-# ==============================================================================
-# RESOCONTO RIASSUNTIVO — src/blender_engine/engine.py
-# ==============================================================================
-#
-# IN BREVE:
-# `engine.py` è il ponte (launcher) tra l'ambiente Python principale del
-# progetto (`.venv`) e l'interprete Python interno di Blender (`bpy`).
-#
-# COSA FA IN 3 PUNTI:
-# 1. Serializza lo stato della scena: salva l'oggetto `SceneGraph` su disco in
-#    formato JSON (`input_graph.json`) perché Blender è un eseguibile esterno
-#    e non può ricevere oggetti Python direttamente in memoria.
-# 2. Avvia Blender in background: lancia un sottoprocesso headless (`--background`)
-#    che esegue `worker.py` passandogli i percorsi di input e output tramite CLI.
-# 3. Ricarica e valida i risultati: al termine di Blender, legge
-#    `updated_graph.json` (con le posizioni 3D calcolate), lo ri-valida con
-#    Pydantic e restituisce `(updated_graph, render.png, scene.glb)`.
-#
-# PERCHÉ È STRUTTURATO COSÌ:
-# Isola completamente la gestione del processo esterno, le variabili d'ambiente
-# (`BLENDER_BIN`) e la serializzazione su disco dal resto dell'applicazione,
-# permettendo ad `api.py` (e agli script di test) di trattare Blender come una
-# semplice funzione Python sincrona.
-#
-# ==============================================================================
-# SPIEGAZIONE DETTAGLIATA RIGA PER RIGA
-# ==============================================================================
-#
-# ------------------------------------------------------------------------------
-# 1. IMPORTAZIONI E CONFIGURAZIONE INIZIALE
-# ------------------------------------------------------------------------------
-# - `os`: modulo standard usato per leggere le variabili d'ambiente tramite
-#   `os.getenv()`.
-# - `subprocess`: modulo standard per avviare l'eseguibile di Blender come
-#   processo esterno e attenderne il completamento.
-# - `Path` (da `pathlib`): gestisce i percorsi di file e directory in modo
-#   indipendente dal sistema operativo (Windows, Linux, macOS).
-# - `load_dotenv` (da `dotenv`): carica le variabili definite nel file `.env`
-#   nella root del progetto (es. `BLENDER_BIN`), rendendole disponibili in
-#   `os.environ`.
-# - `SceneGraph` (da `src.contracts`): modello Pydantic che definisce lo schema
-#   ufficiale della scena 3D condiviso tra tutti i moduli.
-#
-# - `load_dotenv()`:
-#   Viene invocata all'importazione del modulo per caricare subito le variabili
-#   del file `.env` prima di qualsiasi chiamata a `render_scene`.
-#
-# - `WORKER_SCRIPT = Path(__file__).parent / "worker.py"`:
-#   Ricava dinamicamente il percorso assoluto di `worker.py` partendo dalla
-#   cartella in cui si trova `engine.py` (`__file__`), evitando errori dovuti
-#   alla directory corrente da cui viene lanciato il programma.
-#
-# ------------------------------------------------------------------------------
-# 2. FUNZIONE `render_scene(graph, output_dir) -> tuple[SceneGraph, Path, Path]`
-# ------------------------------------------------------------------------------
-# Parametri:
-# - `graph: SceneGraph` -> Lo stato logico della scena da costruire in 3D.
-# - `output_dir: Path = Path("outputs/latest")` -> Cartella in cui salvare
-#   i JSON di scambio e gli artefatti prodotti. Il valore di default rende la
-#   firma compatibile sia con `main.py` (`render_scene(graph)`) sia con i test
-#   su cartelle dedicate (es. `outputs/test_run`).
-#
-# Valore di ritorno:
-# - Restituisce una tupla composta da:
-#     1. `updated_graph` (`SceneGraph` con le posizioni e dimensioni reali
-#        calcolate da Blender);
-#     2. `Path` al render 2D (`render.png`);
-#     3. `Path` al modello 3D esportato (`scene.glb`).
-#
-# Funzionamento dettagliato:
-#
-# 1. `output_dir = output_dir.resolve()`
-#    Converte `output_dir` in un percorso assoluto canonico. È fondamentale
-#    perché Blender viene avviato come processo separato e potrebbe avere una
-#    working directory diversa rispetto allo script chiamante.
-#
-# 2. `output_dir.mkdir(parents=True, exist_ok=True)`
-#    Crea la cartella di output (e le eventuali sottocartelle mancanti) senza
-#    sollevare errori se la directory esiste già.
-#
-# 3. `input_json = output_dir / "input_graph.json"`
-#    `input_json.write_text(graph.model_dump_json(indent=2), encoding="utf-8")`
-#    Serializza lo `SceneGraph` in JSON indentato e lo salva su disco. Funge
-#    sia da file di ingresso per `worker.py` sia da copia di debug dello stato
-#    prima dell'elaborazione 3D.
-#
-# 4. `blender_bin = os.getenv("BLENDER_BIN", "blender")`
-#    Legge il percorso dell'eseguibile di Blender dalla variabile `BLENDER_BIN`
-#    (necessaria ad esempio su Windows quando Blender non è nel PATH); se non
-#    è definita, usa il comando standard `"blender"`.
-#
-# 5. `cmd = [blender_bin, "--background", "--python", str(WORKER_SCRIPT), "--", str(input_json), str(output_dir)]`
-#    Costruisce la lista di argomenti da passare al sistema operativo:
-#    - `blender_bin`: eseguibile di Blender da avviare.
-#    - `--background`: modalità headless senza finestra grafica (consumo
-#      minimo di RAM e avvio più rapido).
-#    - `--python str(WORKER_SCRIPT)`: indica a Blender di eseguire `worker.py`
-#      usando il proprio interprete Python interno (con accesso a `bpy`).
-#    - `--`: separatore standard di Blender; tutto ciò che segue viene ignorato
-#      dai flag di Blender e passato direttamente a `sys.argv` di `worker.py`.
-#    - `str(input_json)` e `str(output_dir)`: i due argomenti posizionali letti
-#      da `worker.py` per sapere quale JSON caricare e dove salvare gli output.
-#
-# 6. `subprocess.run(cmd, check=True)`
-#    Avvia il comando e blocca l'esecuzione finché Blender non ha terminato.
-#    L'opzione `check=True` solleva automaticamente `subprocess.CalledProcessError`
-#    se Blender esce con un codice di errore (exit code diverso da 0).
-#
-# 7. `updated_graph = SceneGraph.model_validate_json((output_dir / "updated_graph.json").read_text(encoding="utf-8"))`
-#    Al termine di Blender, legge `updated_graph.json` scritto da `worker.py`
-#    e lo ri-valida tramite Pydantic per verificare che lo schema dati sia
-#    rimasto integro.
-#
-# 8. `return updated_graph, output_dir / "render.png", output_dir / "scene.glb"`
-#    Restituisce al chiamante lo `SceneGraph` aggiornato insieme ai percorsi
-#    dell'immagine renderizzata e della scena 3D esportata.
-# ==============================================================================
+    updated_graph = SceneGraph.model_validate(updated_data) # model_validate() (fornito da Pydantic) ricostruisce un oggetto SceneGraph a partire dal dizionario aggiornato (updated_data) letto dal file JSON generato da Blender. Questo oggetto contiene le posizioni reali degli oggetti calcolate durante il rendering, insieme alle altre proprietà della scena.
+    return updated_graph, output_dir / f"{tag}.png", output_dir / f"{tag}.glb" # rispettivamente restituisce il grafo aggiornato con le posizioni reali degli oggetti, il percorso del file PNG renderizzato e il percorso del file GLB della scena. Questi valori possono essere utilizzati dal chiamante per ulteriori elaborazioni o visualizzazioni della scena 3D.
+# il png sarà poi letto dal VLM per la valutazione della qualità del rendering rispetto al prompt dell'utente, mentre il glb può essere scaricato o visualizzato in un visualizzatore 3D.

@@ -1,6 +1,6 @@
 import math
 from pathlib import Path
-from ..contracts import (
+from ..contracts import ( # importiamo i modelli Pydantic definiti in contracts.py, che rappresentano le strutture dati condivise tra i moduli del progetto.
     CameraKeyframe,
     FlythroughPreset,
     SceneActionPlan,
@@ -8,11 +8,13 @@ from ..contracts import (
     SceneObject,
     Vec3,
 )
-from ..interfaces import AssetResolver
+from ..interfaces import AssetResolver # importiamo il tipo AssetResolver definito in interfaces.py, che rappresenta la firma della funzione di risoluzione degli asset 3D.
 from .engine import render_scene as _render_scene
 
+# Ricorda: il resolver è fornito dal modulo C (asset_pipeline) e viene passato come callback dal main.py. Non è definito qui, ma viene usato per ottenere i percorsi dei file .glb degli oggetti da aggiungere alla scena.
+# Il resolver viene passato ad apply_plan() dal file main.py
 
-def _build_flythrough_keyframes(
+def _build_flythrough_keyframes( # genera una lista di keyframe per la telecamera in base alla posizione iniziale, al target, alla lunghezza focale e al preset di movimento specificato. I keyframe rappresentano le posizioni della telecamera in momenti specifici durante l'animazione.
     cam_pos: Vec3, cam_target: Vec3, focal_mm: float, preset: FlythroughPreset
 ) -> list[CameraKeyframe]:
     num_frames = 60
@@ -49,16 +51,16 @@ def _build_flythrough_keyframes(
     return keyframes
 
 
-def apply_plan(
+def apply_plan( # prende il grafo della scena e il piano di azioni, e restituisce un nuovo grafo aggiornato in memoria senza avviare Blender. Per grafo qui si intende la rappresentazione logica della scena 3D, che contiene informazioni sugli oggetti, le loro posizioni, le relazioni spaziali e altre proprietà.
     graph: SceneGraph, plan: SceneActionPlan, resolver: AssetResolver
 ) -> SceneGraph:
-    g = graph.model_copy(deep=True)
+    g = graph.model_copy(deep=True) # crea una copia profonda del grafo della scena, in modo da non modificare l'originale. Questo permette di confrontare lo stato della scena prima e dopo l'applicazione del piano di azioni.
 
-    for a in plan.actions:
+    for a in plan.actions: # itera su tutte le azioni atomiche presenti nel piano, gestendo tutte le operazioni previste da contracts.py. Ogni azione rappresenta un'operazione specifica da eseguire sulla scena, come aggiungere o rimuovere oggetti, spostare oggetti, modificare materiali, impostare luci o telecamere.
         if a.op == "add_object" and a.object_id and a.description:
-            asset = resolver(a.description)
-            g.objects = [o for o in g.objects if o.id != a.object_id]
-            g.objects.append(
+            asset = resolver(a.description) # il resolver è una funzione che prende una descrizione testuale dell'oggetto e restituisce un AssetResult contenente il percorso del file .glb (mesh_path), la sorgente usata e lo score di similarità. In questo modo, il Modulo A può ottenere il modello 3D corrispondente alla descrizione fornita dall'utente.
+            g.objects = [o for o in g.objects if o.id != a.object_id] # garantisce l'idempotenza rimuovendo eventuali oggetti preesistenti con lo stesso id prima di inserire il nuovo SceneObject aggiornato. In questo modo, se l'utente richiede di aggiungere un oggetto con lo stesso id più volte, il grafo della scena non conterrà duplicati.
+            g.objects.append( # aggiunge un nuovo oggetto alla scena con le proprietà specificate dall'azione. Il nuovo oggetto viene creato come istanza di SceneObject, che contiene l'id, la descrizione, il percorso del file .glb, il preset del materiale e le relazioni spaziali opzionali.
                 SceneObject(
                     id=a.object_id,
                     description=a.description,
@@ -69,20 +71,20 @@ def apply_plan(
             )
 
         elif a.op == "remove_object" and a.object_id:
-            g.objects = [o for o in g.objects if o.id != a.object_id]
-            for obj in g.objects:
+            g.objects = [o for o in g.objects if o.id != a.object_id] # rimuove l'oggetto il cui id corrisponde a a.object_id dalla lista degli oggetti della scena. In questo modo, l'oggetto viene eliminato dalla scena e non sarà più presente nel grafo aggiornato.
+            for obj in g.objects: # itera su tutti gli oggetti rimanenti nella scena e rimuove eventuali relazioni spaziali che coinvolgono l'oggetto appena rimosso. In questo modo, il grafo della scena rimane coerente e non contiene riferimenti a oggetti inesistenti.
                 obj.spatial_relations = [
                     r for r in obj.spatial_relations if r.target_id != a.object_id
                 ]
 
         elif a.op == "move_relative" and a.object_id:
-            for obj in g.objects:
+            for obj in g.objects: # cerca l'oggetto già presente nella scena il cui id corrisponde a a.object_id e aggiorna la sua spatial_relation. In questo modo, l'oggetto viene spostato rispetto a un altro oggetto target specificato dall'azione, senza modificare direttamente le coordinate dell'oggetto. Sarà poi worker.py in Blender a ricalcolare le nuove coordinate (x, y, z) usando le bounding box reali degli oggetti coinvolti nella relazione spaziale.
                 if obj.id == a.object_id:
                     obj.spatial_relations = list(a.relations)
                     break
 
-        elif a.op == "transform_object" and a.object_id:
-            for obj in g.objects:
+        elif a.op == "transform_object" and a.object_id: # gestisce le trasformazioni di un oggetto esistente nella scena, come spostamento, rotazione e scala. L'azione specifica quali trasformazioni applicare all'oggetto identificato da a.object_id.
+            for obj in g.objects: # itera su tutti gli oggetti nella scena e cerca l'oggetto il cui id corrisponde a a.object_id. Una volta trovato, applica le trasformazioni specificate nell'azione, aggiornando le proprietà position, rotation_deg e scale dell'oggetto. Le trasformazioni vengono applicate in modo incrementale, sommando i delta alle coordinate esistenti dell'oggetto.
                 if obj.id == a.object_id:
                     if a.position_delta is not None:
                         px, py, pz = obj.position
@@ -139,126 +141,11 @@ def apply_plan(
     return g
 
 
-def render_scene(
+# Cos'è il rendering? In questo contesto, il rendering è il processo di generazione di un'immagine 2D (PNG) o di un file 3D (GLB) a partire dal grafo della scena 3D. Il rendering calcola le posizioni reali degli oggetti, le luci, le ombre e le texture, producendo un output visivo che rappresenta la scena come apparirebbe in un ambiente reale.
+# Per fare il rendering abbiamo bisogno di avviare Blender in un sottoprocesso separato, perché il rendering è un'operazione pesante e richiede l'accesso alle librerie di Blender. La funzione render_scene() si occupa di avviare questo processo e restituire i risultati.
+def render_scene( # prende il grafo della scena aggiornato e avvia il rendering in Blender, restituendo un nuovo grafo con le bounding box reali calcolate, il percorso del file PNG renderizzato e il percorso del file GLB della scena. Il rendering viene eseguito in un sottoprocesso separato, quindi questa funzione può richiedere più tempo rispetto ad apply_plan.
     graph: SceneGraph,
     output_dir: Path = Path("outputs/latest"),
     tag: str = "step",
 ) -> tuple[SceneGraph, Path, Path]:
     return _render_scene(graph, output_dir, tag)
-
-
-# ==============================================================================
-# RESOCONTO RIASSUNTIVO — src/blender_engine/api.py
-# ==============================================================================
-#
-# IN BREVE:
-# `api.py` è il punto d'ingresso ufficiale (interfaccia pubblica) del Modulo A
-# (Blender Engine). Fa da collante tra l'orchestratore (`main.py`), l'agente
-# LLM/vocale (Modulo B) e il recuperatore di asset 3D (Modulo C).
-#
-# COSA FA IN 3 PUNTI:
-# 1. Aggiorna lo stato logico della scena (`apply_plan`): prende le azioni
-#    richieste dall'utente (aggiungi, rimuovi, sposta, cambia luce o camera) e
-#    produce un nuovo `SceneGraph` aggiornato in memoria, senza ancora avviare
-#    Blender.
-# 2. Recupera gli asset 3D: quando un'azione richiede di aggiungere un oggetto
-#    (`add_object`), chiama il `resolver` (Modulo C) per ottenere il file `.glb`.
-# 3. Avvia il rendering (`render_scene`): passa il grafo finale a `engine.py`
-#    per calcolare le posizioni 3D reali e generare `render.png` e `scene.glb`.
-#
-# PERCHÉ È STRUTTURATO COSÌ:
-# Separare `apply_plan` (veloce, deterministico e in memoria) da `render_scene`
-# (pesante, eseguito in sottoprocesso Blender) permette di validare, loggare e
-# confrontare lo stato della scena prima e dopo ogni comando vocale senza
-# alterare il grafo originale.
-#
-# ==============================================================================
-# SPIEGAZIONE DETTAGLIATA RIGA PER RIGA
-# ==============================================================================
-#
-# ------------------------------------------------------------------------------
-# 1. IMPORTAZIONI
-# ------------------------------------------------------------------------------
-# - `Path` (da `pathlib`): gestisce i percorsi di file e cartelle in modo
-#   portabile tra Windows, Linux e macOS.
-# - `SceneActionPlan, SceneGraph, SceneObject, SpatialRelation` (da `..contracts`):
-#   modelli Pydantic condivisi tra tutti i moduli del progetto:
-#     * `SceneGraph`: fotografia completa dello stato della scena 3D (lista
-#       oggetti, preset luci, posizione/target/focale della camera).
-#     * `SceneObject`: singolo elemento 3D con `id`, `description`, `mesh_path`
-#       e relazione spaziale opzionale.
-#     * `SpatialRelation`: vincolo dichiarativo tra due oggetti (es. `relation="right_of"`,
-#       `target_id="desk_01"`), che verrà poi tradotto in coordinate numeriche
-#       dal calcolo delle bounding box in `worker.py`.
-#     * `SceneActionPlan`: elenco ordinato di operazioni (`actions`) generate
-#       dall'LLM del Modulo B.
-# - `AssetResolver` (da `..interfaces`): type hint (Callable) che definisce la
-#   firma attesa per la funzione del Modulo C: riceve una descrizione testuale
-#   e restituisce un `AssetResult` contenente `.mesh_path`.
-# - `render_scene as _render_scene` (da `.engine`): importa il launcher interno
-#   da `engine.py` rinominandolo con `_` per evitare collisioni con la funzione
-#   pubblica `render_scene` esposta da questo file.
-#
-# ------------------------------------------------------------------------------
-# 2. FUNZIONE `apply_plan(graph, plan, resolver) -> SceneGraph`
-# ------------------------------------------------------------------------------
-# Parametri:
-# - `graph: SceneGraph` -> Stato corrente della scena prima del comando.
-# - `plan: SceneActionPlan` -> Piano di azioni deciso dall'LLM (Modulo B).
-# - `resolver: AssetResolver` -> Callback del Modulo C per ottenere le mesh `.glb`.
-#
-# Funzionamento dettagliato:
-#
-# 1. `g = graph.model_copy(deep=True)`
-#    Esegue una copia profonda (deep copy) dell'intero `SceneGraph`. In questo
-#    modo la funzione è pura e non modifica `graph` sul posto: l'orchestratore
-#    può conservare lo stato precedente per confronti, rollback o logging.
-#
-# 2. `for a in plan.actions:`
-#    Itera sequenzialmente su tutte le azioni atomiche presenti nel piano,
-#    gestendo tutte e 5 le operazioni previste da `contracts.py`:
-#
-#    a) `if a.op == "add_object" and a.object_id:`
-#       - `desc = a.description or a.object_id`: usa la descrizione testuale
-#         dell'oggetto (o l'ID come fallback) per interrogare il Modulo C.
-#       - `asset = resolver(desc)`: recupera o genera il file `.glb` e ne
-#         ottiene il percorso tramite `asset.mesh_path`.
-#       - `rel = SpatialRelation(...) if a.relation and a.target_id else None`:
-#         se l'LLM ha specificato dove collocare l'oggetto rispetto a un altro
-#         (es. sopra o accanto a un tavolo), crea il relativo vincolo spaziale.
-#       - `g.objects = [o for o in g.objects if o.id != a.object_id]`:
-#         garantisce l'idempotenza rimuovendo eventuali oggetti preesistenti con
-#         lo stesso `id` prima di inserire il nuovo `SceneObject` aggiornato.
-#
-#    b) `elif a.op == "remove_object" and a.object_id:`
-#       Filtra `g.objects` eliminando l'oggetto il cui `id` corrisponde a
-#       `a.object_id`.
-#
-#    c) `elif a.op == "move_relative" and a.object_id and a.relation and a.target_id:`
-#       Cerca l'oggetto già presente nella scena (`obj.id == a.object_id`) e
-#       aggiorna la sua `spatial_relation`. Sarà poi `worker.py` in Blender a
-#       ricalcolare le nuove coordinate `(x, y, z)` usando le bounding box reali.
-#
-#    d) `elif a.op == "set_light" and a.lighting_preset:`
-#       Aggiorna il preset di illuminazione globale della scena (es. `"morning_sun"`,
-#       `"studio"`, `"night"`).
-#
-#    e) `elif a.op == "set_camera":`
-#       - Se `a.camera_focal_mm` è valorizzato, aggiorna la lunghezza focale
-#         dell'obiettivo (zoom/grandangolo).
-#       - Se `a.camera_height_delta` è valorizzato, modifica l'altezza `cz` della
-#         telecamera sommandovi il delta richiesto; `max(0.2, ...)` impedisce
-#         alla camera di scendere sotto il livello del pavimento (`z < 0.2 m`).
-#
-# 3. `return g`
-#    Restituisce il nuovo `SceneGraph` pronto per essere passato al rendering.
-#
-# ------------------------------------------------------------------------------
-# 3. FUNZIONE `render_scene(graph, output_dir) -> tuple[SceneGraph, Path, Path]`
-# ------------------------------------------------------------------------------
-# - Espone la firma pubblica definita in `src/interfaces.py`.
-# - Delega interamente l'esecuzione a `_render_scene(graph, output_dir)` in
-#   `engine.py`, che serializza il grafo, avvia Blender in modalità headless
-#   (`--background`) eseguendo `worker.py` e restituisce la tupla composta da:
-#   `(grafo_con_coordinate_e_bbox_reali, percorso_render.png, percorso_scene.glb)`.
-# ==============================================================================
