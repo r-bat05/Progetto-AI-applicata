@@ -6,7 +6,7 @@ determinismo e assenza di moduli pesanti in un processo pulito (K6), nessun mock
 assets_cache/results (K7).
 
 Non si lancia direttamente. Si usa da step12_run (dalla radice del repository):
-    uv run python -m src.asset_pipeline.step12_run --sections core
+    uv run python -m src.asset_pipeline.checks.step12_run --sections core
 """
 import json
 import logging

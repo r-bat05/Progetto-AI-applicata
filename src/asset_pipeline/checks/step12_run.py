@@ -6,9 +6,9 @@ run(report, args, ctx); se il modulo non c'e' ancora la sezione e' saltata (SKIP
 Scrive data/asset_pipeline/step12_report.json. Codice di uscita 0 se non ci sono errori.
 
 Uso (dalla radice del repository):
-    uv run python -m src.asset_pipeline.step12_run
-    uv run python -m src.asset_pipeline.step12_run --sections core
-    uv run python -m src.asset_pipeline.step12_run --allow-mock --cold-download 0
+    uv run python -m src.asset_pipeline.checks.step12_run
+    uv run python -m src.asset_pipeline.checks.step12_run --sections core
+    uv run python -m src.asset_pipeline.checks.step12_run --allow-mock --cold-download 0
 """
 import argparse
 import importlib

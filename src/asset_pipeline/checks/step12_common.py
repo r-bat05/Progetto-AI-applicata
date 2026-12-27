@@ -4,7 +4,7 @@ Costanti, lettura della lista, controllo di un risultato (check_result), raccolt
 esiti, sottoprocessi e scrittura del report. Non importa torch: lo fa solo env_info().
 
 Non si lancia direttamente. Si usa da step12_run (dalla radice del repository):
-    uv run python -m src.asset_pipeline.step12_run
+    uv run python -m src.asset_pipeline.checks.step12_run
 """
 import json
 import math

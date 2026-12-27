@@ -9,7 +9,7 @@ Codici di uscita: 0 tutto ok, 1 almeno un errore, 2 prerequisito mancante.
 Scrive data/asset_pipeline/step12_integration_report.json.
 
 Uso (dalla radice del repository):
-    uv run python -m src.asset_pipeline.step12_integration
+    uv run python -m src.asset_pipeline.checks.step12_integration
 """
 import json
 import logging

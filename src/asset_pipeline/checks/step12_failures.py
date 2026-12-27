@@ -5,7 +5,7 @@ mai in cache. Le descrizioni sono sempre nuove, le patch sempre temporanee e non
 scrive in assets_cache/.
 
 Non si lancia direttamente. Si usa da step12_run (dalla radice del repository):
-    uv run python -m src.asset_pipeline.step12_run --sections failures
+    uv run python -m src.asset_pipeline.checks.step12_run --sections failures
 """
 import logging
 import math

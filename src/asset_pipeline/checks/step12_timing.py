@@ -6,7 +6,7 @@ dai meta.json di Colab, T4b lastra procedurale in locale.
 Non scrive in assets_cache/ ne' in data/asset_pipeline/models/.
 
 Non si lancia direttamente. Si usa da step12_run (dalla radice del repository):
-    uv run python -m src.asset_pipeline.step12_run --sections timing
+    uv run python -m src.asset_pipeline.checks.step12_run --sections timing
 """
 import json
 import tempfile
