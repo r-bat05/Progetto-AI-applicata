@@ -37,13 +37,13 @@ from src.asset_pipeline.generate_common import (_display_path, _relative, _write
                                                 generated_path, is_forced_generate, make_key,
                                                 normalize_description, seed_from_key,
                                                 size_for, work_dir)
-from src.asset_pipeline.generate_gpu import (_add_tsr_path, _detach, _load_sd,
+from src.asset_pipeline.helper_generate.generate_gpu import (_add_tsr_path, _detach, _load_sd,
                                              _new_rembg_session, _preprocess,
                                              _require_cuda, _run_pipeline,
                                              _text_to_images)
-from src.asset_pipeline.generate_mesh import (_from_raw_mesh_info, _orient, build_flat_glb,
+from src.asset_pipeline.helper_generate.generate_mesh import (_from_raw_mesh_info, _orient, build_flat_glb,
                                               from_raw_mesh, normalize_mesh)
-from src.asset_pipeline.generate_selftest import selftest
+from src.asset_pipeline.helper_generate.generate_selftest import selftest
 
 # Nomi pubblici: chi importava da generate continua a funzionare
 __all__ = ["build_prompt", "filter_missing", "from_raw_mesh", "from_text", "generate_batch", "generated_path",

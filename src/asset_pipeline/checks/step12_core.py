@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from src.asset_pipeline import cache, config
 from src.asset_pipeline.api import resolve_asset
-from src.asset_pipeline.step12_common import (HEAVY_MODULES, HIT_MAX_S, INTENTS, SOURCES,
+from src.asset_pipeline.checks.step12_common import (HEAVY_MODULES, HIT_MAX_S, INTENTS, SOURCES,
                                               check_result, format_table, run_py, stats,
                                               write_colab_needed)
 

@@ -20,7 +20,7 @@ VAL_FRACTION = 0.15 #15% dei dati come eval durante il training
 TEST_FRACTION = 0.15 #15% dei dati come testing a fine addestramento
 
 # Query di valutazione scritte a mano
-EVAL_QUERIES_PATH = Path(__file__).resolve().parent / "eval_queries.json"
+EVAL_QUERIES_PATH = Path(__file__).resolve().parent / "inputs" / "eval_queries.json"
 EVAL_REVIEW_PATH = DATA_DIR / "eval_review.html"   # pagina per il controllo a occhio
 EVAL_CATALOG_FINGERPRINT = "4364a7a1a857eb52"      # catalogo (522 modelli) usato per le query
 
@@ -63,8 +63,8 @@ THRESHOLD_PLOT_PATH = DATA_DIR / "threshold.svg"   # grafico per la relazione
 
 
 # Risultati per il Membro 4 e la relazione (passo 13): su Git, a differenza di data/
-METRICS_EXPORT_PATH = Path(__file__).resolve().parent / "metrics.json"
-THRESHOLD_PLOT_EXPORT_PATH = Path(__file__).resolve().parent / "threshold.svg"
+METRICS_EXPORT_PATH = Path(__file__).resolve().parent / "metrics" / "metrics.json"
+THRESHOLD_PLOT_EXPORT_PATH = Path(__file__).resolve().parent / "metrics" / "threshold.svg"
 
 # In esecuzione CLIP gira su CPU: la GPU resta a Ollama e Blender
 INFERENCE_DEVICE = "cpu"
@@ -79,8 +79,8 @@ THIRD_PARTY_DIR = REPO_ROOT / "third_party"                    # repo clonate a 
 TRIPOSR_DIR = Path(os.environ.get("TRIPOSR_DIR", THIRD_PARTY_DIR / "TripoSR"))
 GENERATED_GLB_DIR = CACHE_DIR / "triposr"                      # .glb pronti
 GENERATED_WORK_DIR = DATA_DIR / "generated"                    # intermedi: image.png, mesh_raw.ply, meta.json
-SCENE_OBJECTS_PATH = Path(__file__).resolve().parent / "scene_objects.txt"      # input: oggetti delle scene
-MISSING_OBJECTS_PATH = Path(__file__).resolve().parent / "missing_objects.txt"  # output di --filter-missing
+SCENE_OBJECTS_PATH = Path(__file__).resolve().parent / "inputs" / "scene_objects.txt"
+MISSING_OBJECTS_PATH = Path(__file__).resolve().parent / "inputs" / "missing_objects.txt"
 
 # Descrizioni che vanno SEMPRE a TripoSR, anche se lo score CLIP supera la soglia: il primo
 # risultato del catalogo e' sbagliato (controllato a mano con --filter-missing). Testo come

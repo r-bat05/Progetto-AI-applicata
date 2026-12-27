@@ -102,7 +102,7 @@ REM input non modificato: facce 3084
 REM scala: ('height', 0.5) [0.25, 0.5, 0.25]
 uv run python -c "
 import numpy as np, trimesh
-from src.asset_pipeline import generate_mesh as g
+from src.asset_pipeline.helper_generate import generate_mesh as g
 big = trimesh.creation.box(extents=(1, 2, 1))
 for _ in range(4):
     big = big.subdivide()
@@ -236,14 +236,14 @@ REM Se torchmcubes dà errore:
 !pip install -q cmake ninja pybind11 scikit-build-core
 !pip install --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
 REM -------------------------------------------------------------------------------------
-!python -m src.asset_pipeline.generate --file src/asset_pipeline/missing_objects.txt
+!python -m src.asset_pipeline.generate --file src/asset_pipeline/inputs/missing_objects.txt
 REM -------------------------------------------------------------------------------------
 !zip -qr triposr_assets.zip assets_cache/triposr data/asset_pipeline/generated
 from google.colab import files; files.download("triposr_assets.zip")
 
 REM Di nuovo in locale, dopo aver inserito la .zip nella radice del progetto
 Expand-Archive triposr_assets.zip -DestinationPath . -Force
-uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\missing_objects.txt
+uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\inputs\missing_objects.txt
 
 
 REM Punti P14-P15 - Passo 10 - modulo 3
@@ -284,7 +284,7 @@ from google.colab import files; files.download("triposr_assets.zip")
 REM Atteso su Colab: Totale: 3 ok, 0 errori. In locale, nella radice del progetto (lo zip contiene solo i 3 nuovi)
 Expand-Archive triposr_assets.zip -DestinationPath . -Force
 REM Atteso: 8 righe, tutte da assets_cache/triposr/ (cache, senza torch)
-uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\missing_objects.txt
+uv run python -m src.asset_pipeline.generate --file src\asset_pipeline\inputs\missing_objects.txt
 REM Pivot dei 3 nuovi .glb. Atteso: min Y = 0, centro X/Z = 0, altezza 0.45 (lampada), 0.4 (monitor); il tappeto cambia al comando successivo (lastra)
 uv run python -c "import glob, trimesh; [print(p, trimesh.load(p, force='scene').bounds.round(3).tolist()) for p in glob.glob('assets_cache/triposr/*.glb')]"
 
@@ -317,24 +317,24 @@ REM I percorsi sono relativi con "/" e il file esiste
 uv run python -c "from pathlib import Path; from src.asset_pipeline.api import resolve_asset; r = resolve_asset('a bean bag'); print(r.mesh_path, Path(r.mesh_path).is_file())"
 
 REM Passo 12a: test del Modulo 3 (30 descrizioni). Atteso: 0 errori (exit code 0)
-uv run python -m src.asset_pipeline.step12_run
+uv run python -m src.asset_pipeline.checks.step12_run
 REM Solo 30 file + cache
-uv run python -m src.asset_pipeline.step12_run --sections core
+uv run python -m src.asset_pipeline.checks.step12_run --sections core
 REM Solo fallimenti simulati (nessun download, nessuna GPU)
-uv run python -m src.asset_pipeline.step12_run --sections failures
+uv run python -m src.asset_pipeline.checks.step12_run --sections failures
 REM Senza download a freddo
-uv run python -m src.asset_pipeline.step12_run --cold-download 0
+uv run python -m src.asset_pipeline.checks.step12_run --cold-download 0
 
 REM Passo 12b: integrazione scrivania + lampada con il Modulo 1 (prima: commit, working tree pulito)
 REM Senza il Modulo A. Atteso: SKIP P1 e P2, codice 2
-uv run python -m src.asset_pipeline.step12_integration
+uv run python -m src.asset_pipeline.checks.step12_integration
 REM Sovrapposizione temporanea del Modulo A (mai git add -A finche' e' attiva)
 git fetch origin
 git checkout origin/feat/modulo-a-blender -- src/blender_engine
 REM Solo se Blender non e' nel percorso predefinito
 $env:BLENDER_PATH = "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 REM Test. Atteso: 0 errori, codice 0
-uv run python -m src.asset_pipeline.step12_integration
+uv run python -m src.asset_pipeline.checks.step12_integration
 REM Ripristino. Atteso: git status pulito
 git reset -q HEAD -- src/blender_engine
 git checkout -- src/blender_engine/api.py

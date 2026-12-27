@@ -17,8 +17,8 @@ from unittest.mock import patch
 import requests
 
 from src.asset_pipeline import config
-from src.asset_pipeline.generate_mesh import build_flat_glb
-from src.asset_pipeline.step12_common import run_py, stats
+from src.asset_pipeline.helper_generate.generate_mesh import build_flat_glb
+from src.asset_pipeline.checks.step12_common import run_py, stats
 
 SECTION = "timing"
 _META_KEYS = ("t_image_s", "t_rembg_s", "t_triposr_s", "t_normalize_s", "vram_peak_gb")

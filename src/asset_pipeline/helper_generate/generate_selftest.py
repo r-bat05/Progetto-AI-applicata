@@ -14,7 +14,7 @@ import trimesh
 from src.asset_pipeline import config
 from src.asset_pipeline.generate_common import (flat_slab_for, is_forced_generate, make_key,
                                                 normalize_description, size_for)
-from src.asset_pipeline.generate_mesh import (_check_glb, _clean, _measure, _orient,
+from src.asset_pipeline.helper_generate.generate_mesh import (_check_glb, _clean, _measure, _orient,
                                               _scale_to_target, _scene_bounds,
                                               build_flat_glb, normalize_mesh)
 

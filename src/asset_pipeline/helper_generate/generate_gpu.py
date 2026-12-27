@@ -24,7 +24,7 @@ from src.asset_pipeline.generate_common import (_display_path, _write_atomic, bu
                                                 generated_path, make_key,
                                                 normalize_description, seed_from_key,
                                                 work_dir)
-from src.asset_pipeline.generate_mesh import normalize_mesh
+from src.asset_pipeline.helper_generate.generate_mesh import normalize_mesh
 if TYPE_CHECKING:  # solo per i tipi: PIL non si importa a livello di modulo
     from PIL import Image
 

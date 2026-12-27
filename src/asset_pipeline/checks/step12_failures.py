@@ -19,7 +19,7 @@ import requests
 
 from src.asset_pipeline import cache, config
 from src.asset_pipeline.api import resolve_asset
-from src.asset_pipeline.step12_common import OFFLINE_WAIT_WARN_S, check_result
+from src.asset_pipeline.checks.step12_common import OFFLINE_WAIT_WARN_S, check_result
 
 SECTION = "failures"
 _ERROR_SHAPE = re.compile(r"^\w+: ")          # "TipoEccezione: messaggio"

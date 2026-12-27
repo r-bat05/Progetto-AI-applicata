@@ -17,7 +17,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.asset_pipeline.step12_common import (DESCRIPTIONS_PATH, EXPECTED_COUNT, REPORT_PATH,
+from src.asset_pipeline.checks.step12_common import (DESCRIPTIONS_PATH, EXPECTED_COUNT, REPORT_PATH,
                                               Report, env_info, git_commit, load_descriptions,
                                               write_report)
 
@@ -45,7 +45,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def _load_section(name: str):
     """Modulo step12_<name>, oppure None se non esiste ancora."""
-    module_name = f"src.asset_pipeline.step12_{name}"
+    module_name = f"src.asset_pipeline.checks.step12_{name}"
     try:
         return importlib.import_module(module_name)
     except ModuleNotFoundError as exc:

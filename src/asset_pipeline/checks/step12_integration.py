@@ -25,7 +25,7 @@ import trimesh
 
 from src.asset_pipeline import config
 from src.asset_pipeline.api import resolve_asset
-from src.asset_pipeline.step12_common import (PIVOT_TOLERANCE_M, Report, check_result,
+from src.asset_pipeline.checks.step12_common import (PIVOT_TOLERANCE_M, Report, check_result,
                                               git_commit, load_descriptions, write_report)
 from src.contracts import Action, SceneActionPlan, SceneGraph, SpatialRelation
 
