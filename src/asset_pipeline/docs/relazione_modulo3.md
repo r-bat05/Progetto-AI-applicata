@@ -12,7 +12,7 @@ Abbiamo generato 140 query: validazione e test ne hanno ciascuno 50 con almeno u
 
 Usiamo CLIP ViT-B/32 (OpenCLIP, pesi `laion2b_s34b_b79k`): lo score è la similarità coseno tra testo e miniatura, cercata su tutti i 522 asset. Il fine-tuning addestra solo le proiezioni di immagine e testo e `logit_scale` (655.361 parametri), con InfoNCE simmetrica in cui le varianti presenti nel batch non fanno da negativi. Parametri: AdamW, learning rate 1e-5, weight decay 0,01 sulle matrici, batch 32, 20 epoche, CPU, un testo casuale per asset a ogni epoca. L'epoca è scelta solo sulla validazione (Recall@5 medio di query e gruppi di varianti, poi Recall@1): la **8**.
 
-![Loss di train e validazione](loss_curve.svg)
+![Loss di train e validazione](../metrics/loss_curve.svg)
 
 La loss di validazione scende da 0,193 a 0,141; quella di train è rumorosa perché il testo cambia a ogni epoca. Dopo l'epoca 8 il Recall@5 sulle query cala da 92% a 88% anche se la loss continua a scendere: per questo la scelta si basa sul recall.
 
@@ -46,7 +46,7 @@ La soglia massimizza la balanced accuracy tra query presenti e assenti di valida
 | val | 92% | 100% | 96,0% | 0,970 |
 | test | 90% | 95% | 92,5% | 0,983 |
 
-![Distribuzione degli score e soglia](threshold.svg)
+![Distribuzione degli score e soglia](../metrics/threshold.svg)
 
 Sul test viene accettato un oggetto assente (lavagna bianca, abbinata a `projector_screen`) e vengono rifiutate 5 query presenti, tutte con il primo risultato corretto. La soglia dice se esiste qualcosa di simile, non se è l'oggetto giusto: circa il 18% delle query accettate punta a un asset sbagliato (per esempio un barile per un estintore).
 

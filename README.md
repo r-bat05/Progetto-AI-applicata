@@ -105,7 +105,7 @@ uv run python -m src.asset_pipeline.evaluate --threshold   # soglia (serve l'ind
 uv run python -m src.asset_pipeline.export_metrics --train-log data\asset_pipeline\train_log.json
 ```
 
-L'ultimo comando scrive `metrics.json` e `threshold.svg` in `src/asset_pipeline/`. Sul PC che ha fatto il training `--train-log` non serve.
+L'ultimo comando scrive `metrics.json` e `threshold.svg` in `src/asset_pipeline/metrics/`. Sul PC che ha fatto il training `--train-log` non serve.
 
 | 50 query di test scritte a mano | Recall@1 | Recall@5 |
 |---|---|---|
@@ -133,8 +133,8 @@ TripoSR non è tra le dipendenze di `uv` (versioni incompatibili). Su Colab con 
 !pip install -q trimesh omegaconf einops imageio rembg onnxruntime accelerate "transformers<5" "diffusers<0.40" "huggingface-hub<1.0"
 !pip install -q scikit-build-core pybind11
 !pip install -q --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
-!python -m src.asset_pipeline.generate --file src/asset_pipeline/missing_objects.txt
-!python -m src.asset_pipeline.generate --file src/asset_pipeline/step12_colab_objects.txt
+!python -m src.asset_pipeline.generate --file src/asset_pipeline/inputs/missing_objects.txt
+!python -m src.asset_pipeline.generate --file src/asset_pipeline/checks/step12_colab_objects.txt
 !zip -qr triposr_assets.zip assets_cache/triposr data/asset_pipeline/generated
 from google.colab import files; files.download("triposr_assets.zip")
 ```
@@ -145,7 +145,7 @@ Poi, nella radice del repository locale: `Expand-Archive triposr_assets.zip -Des
 
 ```powershell
 uv run python -m src.asset_pipeline.generate --selftest    # senza GPU
-uv run python -m src.asset_pipeline.step12_run             # 30 descrizioni, atteso 0 errori
+uv run python -m src.asset_pipeline.checks.step12_run             # 30 descrizioni, atteso 0 errori
 ```
 
-Senza i `.glb` di TripoSR e senza GPU, aggiungere `--allow-mock` a `step12_run`. L'integrazione con il Modulo 1 (`step12_integration`) richiede Blender: i comandi sono in `src/asset_pipeline/prove_terminale.bat`.
+Senza i `.glb` di TripoSR e senza GPU, aggiungere `--allow-mock` a `step12_run`. L'integrazione con il Modulo 1 (`step12_integration`) richiede Blender: i comandi sono in `src/asset_pipeline/checks/prove_terminale.bat`.
