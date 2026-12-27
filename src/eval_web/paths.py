@@ -6,6 +6,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_DIR = Path(__file__).resolve().parent
+CALIBRATION_RESULTS = REPO_ROOT / "data" / "calibration" / "results.json"    # comando calibrate
+CLIP_METRICS = REPO_ROOT / "src" / "asset_pipeline" / "metrics.json"       # esportato dal Modulo C
 
 
 def rel_posix(path: Path, base: Path = REPO_ROOT) -> str:

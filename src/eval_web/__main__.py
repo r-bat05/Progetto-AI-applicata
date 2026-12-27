@@ -15,7 +15,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from ..contracts import SceneGraph
-from .paths import MODULE_DIR, REPO_ROOT, self_ignored_dir
+from .paths import CALIBRATION_RESULTS, CLIP_METRICS, MODULE_DIR, REPO_ROOT, self_ignored_dir
 
 _WINDOWS_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 
@@ -196,6 +196,45 @@ def _site(args) -> int:
     return 0
 
 
+def _deliverable(args) -> int:
+    from .site.deliverable import make_deliverable
+    extra = {s.strip() for s in args.glb_sessions.split(",") if s.strip()} if args.glb_sessions else set()
+    try:
+        count, check = make_deliverable(args.bench, args.out, args.runs, extra, args.calibration,
+                                        args.clip_metrics, args.accept_failed)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    for text in check.warnings:
+        print(f"ATTENZIONE: {text}")
+    for text in check.errors:
+        print(f"ERRORE: {text}", file=sys.stderr)
+    if count is None:
+        print("Nessun file scritto.", file=sys.stderr)
+        return 2
+    print(f"{count} sessioni. Apri {args.out / 'index.html'}, poi fai commit di {args.out.name}/")
+    return 0
+
+
+def _session(args) -> int:
+    from .benchmark import runner
+    from .session import AUDIO_SUFFIXES, Recorder, record_session
+    # percorsi resi assoluti prima del chdir
+    inputs = [str(Path(i).resolve()) if i.lower().endswith(AUDIO_SUFFIXES) else i for i in args.inputs]
+    out = args.out.resolve()
+    os.chdir(REPO_ROOT)                           # A risolve i mesh relativi alla cartella corrente
+    try:
+        recorder = Recorder(runner.real_pipeline(), out, args.name, not args.no_verify,
+                            args.max_corrections)
+    except ImportError as exc:
+        print(f"Moduli A/B/C non importabili ({exc}): unisci i loro branch a questo.", file=sys.stderr)
+        return 1
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    return record_session(recorder, inputs, args.mic)
+
+
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
@@ -216,13 +255,34 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("site", help="genera le pagine HTML dai log")
     p.add_argument("--runs", type=Path, nargs="+", default=[], help="cartelle o file di log")
     p.add_argument("--bench", type=Path, help="batch per la dashboard (cartella con baseline/ e verified/)")
-    p.add_argument("--calibration", type=Path, default=REPO_ROOT / "data" / "calibration" / "results.json")
-    p.add_argument("--clip-metrics", type=Path, help="JSON del Modulo C (epochs, recall)")
+    p.add_argument("--calibration", type=Path, default=CALIBRATION_RESULTS)
+    p.add_argument("--clip-metrics", type=Path, default=CLIP_METRICS,
+                   help="metrics.json del Modulo C (default: src/asset_pipeline/metrics.json)")
     p.add_argument("--out", type=Path, default=REPO_ROOT / "deliverable_html")
     p.add_argument("--sessions", help="run_id da includere, separati da virgole (default: tutti)")
     p.add_argument("--glb-sessions", help="run_id di cui includere il modello 3D (default: tutti)")
     p.add_argument("--mock", action="store_true", help="forza il banner DATI DI PROVA")
     p.set_defaults(run=_site)
+
+    p = sub.add_parser("session", help="registra una sessione dimostrativa a voce o a testo")
+    p.add_argument("inputs", nargs="*", help="comandi o file audio, in ordine (vuoto = interattivo)")
+    p.add_argument("--name", required=True, help="nome della sessione (lettere, cifre, - e _)")
+    p.add_argument("--mic", type=float, help="secondi registrati dal microfono premendo Invio")
+    p.add_argument("--no-verify", action="store_true", help="senza ciclo VLM")
+    p.add_argument("--max-corrections", type=int, default=2)
+    p.add_argument("--out", type=Path, default=REPO_ROOT / "data" / "sessions")
+    p.set_defaults(run=_session)
+
+    p = sub.add_parser("deliverable", help="rigenera deliverable_html/ dai run definitivi")
+    p.add_argument("--bench", type=Path, required=True, help="batch reale completo")
+    p.add_argument("--runs", type=Path, nargs="+", default=[], help="log delle sessioni dimostrative")
+    p.add_argument("--glb-sessions", help="run_id del benchmark di cui includere il modello 3D")
+    p.add_argument("--calibration", type=Path, default=CALIBRATION_RESULTS)
+    p.add_argument("--clip-metrics", type=Path, default=CLIP_METRICS)
+    p.add_argument("--accept-failed", action="store_true",
+                   help="accetta le scene fallite (dopo aver letto i motivi): contano come errori")
+    p.add_argument("--out", type=Path, default=REPO_ROOT / "deliverable_html")
+    p.set_defaults(run=_deliverable)
 
     p = sub.add_parser("verify", help="verifica un render col VLM")
     p.add_argument("--case", help="caso di calibrazione (es. c01), al posto delle tre opzioni sotto")
@@ -236,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("calibrate", help="misura precision/recall del giudice VLM")
     p.add_argument("--cases", type=Path, default=MODULE_DIR / "fixtures" / "calibration" / "calibration.json")
-    p.add_argument("--out", type=Path, default=REPO_ROOT / "data" / "calibration" / "results.json")
+    p.add_argument("--out", type=Path, default=CALIBRATION_RESULTS)
     p.set_defaults(run=_calibrate)
 
     bench = sub.add_parser("bench", help="benchmark sulle 30 scene").add_subparsers(
@@ -269,6 +329,11 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--repeats deve essere >= 1 e --max-corrections >= 0")
         if args.out is None:
             args.out = REPO_ROOT / "data" / ("runs" if args.pipeline == "real" else "mock_runs")
+    if args.command == "session":
+        if args.max_corrections < 0 or (args.mic is not None and args.mic <= 0):
+            parser.error("--max-corrections deve essere >= 0 e --mic > 0")
+        if args.mic and args.inputs:
+            parser.error("--mic vale solo in modalita' interattiva (senza comandi in riga)")
     if args.command == "verify" and not args.case and None in (args.image, args.graph, args.prompt):
         parser.error("verify richiede --case oppure --image, --graph e --prompt")
     return args.run(args)

@@ -36,7 +36,11 @@ def _log_files(sources: Iterable[Path]) -> list[Path]:
 
 
 def _rows(path: Path) -> list[RunLog]:
-    text = path.read_text(encoding="utf-8")
+    data = path.read_bytes()
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:      # main.py su Windows scrive i log senza indicare la codifica
+        text = data.decode("cp1252", errors="replace")
     chunks = text.splitlines() if path.suffix == ".jsonl" else [text]
     rows = []
     for number, chunk in enumerate(chunks, 1):

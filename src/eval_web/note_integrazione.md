@@ -5,8 +5,17 @@ Verificato il 22/12/2026 unendo `main` 3cc014f, `feat/modulo-a-blender` dbcb3eb,
 (LLM e VLM simulati, Blender 5.3.1 reale, asset in fallback `mock`).
 
 ## Conflitti di merge
-- A con C: `.gitignore` (tenere le righe di entrambi), `mocks/_generate.py`, `mocks/sample_scene_graph.json` (versione di C).
-- B dopo: `mocks/sample_scene_graph.json` e `uv.lock` (rigenerare con `uv lock`).
+Prova del 24/12 (A dbcb3eb, poi C 931dc16, poi B 4f81d80, sopra il Modulo D con F6):
+
+| Unione | File in conflitto | Come risolvere |
+|---|---|---|
+| A | `.gitignore` | tenere le righe di entrambi |
+| C | `.gitignore`, `mocks/_generate.py`, `mocks/sample_scene_graph.json`, `uv.lock` | `.gitignore` entrambi, `mocks/` versione di C, `uv lock` |
+| B | `mocks/sample_scene_graph.json`, `pyproject.toml`, `uv.lock` | in `pyproject.toml` tenere le dipendenze di tutti e un solo `pythonpath`, poi `uv lock` |
+
+Dopo l'unione i test di D passano (204), `session` registra con i Moduli A e B veri (LLM e VLM simulati,
+asset in fallback `mock` perche' nella prova mancavano torch e trimesh) e la Dashboard legge
+`src/asset_pipeline/metrics.json`.
 
 ## Membro 1 (Modulo A): patch in `fix_modulo_A.patch`
 | Problema | Effetto |
@@ -28,4 +37,5 @@ Resta aperto: se un target viene posizionato dopo chi dipende da lui, serve un o
 ## File condivisi (da decidere in gruppo)
 - `main.py`: passa a `verify_render` il comando grezzo (con un audio serve `plan.transcript`); ogni tentativo
   sovrascrive `outputs/latest/step.png`; nel log `render_path` è assoluto, il contratto lo vuole relativo.
+  Per le sessioni dimostrative usate `python -m src.eval_web session`, che non ha questi limiti.
 - `.env.example`: manca `BLENDER_PATH`.

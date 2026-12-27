@@ -11,3 +11,9 @@ dependencies = [
 # Dipendenze pesanti: aggiungetele quando servono, es.
 #   uv add faster-whisper          (Membro 2)
 #   uv add torch open_clip_torch   (Membro 3)
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

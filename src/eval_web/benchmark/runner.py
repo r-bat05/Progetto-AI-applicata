@@ -108,7 +108,7 @@ def _ops(plan: Optional[SceneActionPlan]) -> str:
 
 def _run_turn(pipeline: Pipeline, graph: SceneGraph, turn: int, command: str, run_id: str,
               verified: bool, max_corrections: int, files_dir: Path, log_path: Path,
-              progress: Progress) -> SceneGraph:
+              progress: Progress, audio_path: Optional[str] = None) -> SceneGraph:
     """Un turno = 1 tentativo (baseline) o fino a 1 + max_corrections (verified).
     Scrive una riga RunLog per tentativo e ritorna il grafo dell'ultimo render."""
     feedback: Optional[VLMFeedback] = None
@@ -132,7 +132,7 @@ def _run_turn(pipeline: Pipeline, graph: SceneGraph, turn: int, command: str, ru
         ok = not error
         row = RunLog(
             run_id=run_id, turn=turn, attempt=attempt, user_command=command,
-            verification_enabled=verified, plan=plan, graph_before=graph,
+            verification_enabled=verified, audio_path=audio_path, plan=plan, graph_before=graph,
             graph_after=rendered if ok else None,           # None = render fallito (lo legge metrics)
             render_path=rel_posix(Path(png)) if ok else None,
             glb_path=rel_posix(Path(glb)) if ok else None,

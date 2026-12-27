@@ -27,6 +27,23 @@ def _optional_json(path: Optional[Path], required: tuple[str, ...]) -> Optional[
     return data
 
 
+def clip_metrics(path: Optional[Path]) -> Optional[dict]:
+    """metrics.json del Modulo C (baseline, finetuned, loss_curve) -> dati della pagina."""
+    data = _optional_json(path, ("baseline", "finetuned", "loss_curve"))
+    if data is None:
+        return None
+    try:
+        return {
+            "epochs": [{"epoch": e["epoch"], "train_loss": e["train"], "val_loss": e["val"]}
+                       for e in data["loss_curve"]],
+            "recall": {name: {f"R@{k}": data[source][f"recall@{k}"] for k in (1, 5)}
+                       for source, name in (("baseline", "zero_shot"), ("finetuned", "fine_tuned"))},
+        }
+    except (KeyError, TypeError) as exc:
+        log.warning("%s ignorato: campo mancante o di tipo errato (%s)", path, exc)
+        return None
+
+
 def _benchmark(batch: Path) -> dict:
     report = build_report(batch)
     keys = ("scene_id", "category", "trap", "mode", "repeat", "success", "completed")
@@ -46,5 +63,5 @@ def dashboard_data(batch: Optional[Path], calibration: Optional[Path],
         "benchmark": _benchmark(Path(batch)) if batch else None,
         "calibration": _optional_json(calibration, ("relations", "scene_validity",
                                                     "missing_objects")),
-        "clip": _optional_json(clip, ("epochs", "recall")),
+        "clip": clip_metrics(clip),
     }
