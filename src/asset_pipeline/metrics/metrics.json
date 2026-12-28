@@ -1,0 +1,267 @@
+{
+  "baseline": {
+    "recall@1": 0.78,
+    "recall@5": 0.9
+  },
+  "finetuned": {
+    "recall@1": 0.84,
+    "recall@5": 0.9
+  },
+  "loss_curve": [
+    {
+      "epoch": 0,
+      "train": null,
+      "val": 0.1927433199553679
+    },
+    {
+      "epoch": 1,
+      "train": 0.5624128742651506,
+      "val": 0.18330327398740712
+    },
+    {
+      "epoch": 2,
+      "train": 0.5048112571239471,
+      "val": 0.17655211480525443
+    },
+    {
+      "epoch": 3,
+      "train": 0.3895806074142456,
+      "val": 0.1723863515907373
+    },
+    {
+      "epoch": 4,
+      "train": 0.3599442189390009,
+      "val": 0.16962709344135454
+    },
+    {
+      "epoch": 5,
+      "train": 0.43080100281672046,
+      "val": 0.1663554038088291
+    },
+    {
+      "epoch": 6,
+      "train": 0.3438220809806477,
+      "val": 0.16280444275038555
+    },
+    {
+      "epoch": 7,
+      "train": 0.2848153568126939,
+      "val": 0.1589854027932653
+    },
+    {
+      "epoch": 8,
+      "train": 0.4016401334242387,
+      "val": 0.1556788813919784
+    },
+    {
+      "epoch": 9,
+      "train": 0.32076851752671326,
+      "val": 0.15376678162899154
+    },
+    {
+      "epoch": 10,
+      "train": 0.3221351219849153,
+      "val": 0.15256804117980677
+    },
+    {
+      "epoch": 11,
+      "train": 0.23457888209007002,
+      "val": 0.1515623336801162
+    },
+    {
+      "epoch": 12,
+      "train": 0.18549340015107935,
+      "val": 0.1501410724595189
+    },
+    {
+      "epoch": 13,
+      "train": 0.18619016354734247,
+      "val": 0.14872672367626086
+    },
+    {
+      "epoch": 14,
+      "train": 0.18676150725646454,
+      "val": 0.14756060507482824
+    },
+    {
+      "epoch": 15,
+      "train": 0.19448667019605637,
+      "val": 0.1467248102566466
+    },
+    {
+      "epoch": 16,
+      "train": 0.17901388115503572,
+      "val": 0.1453687811198716
+    },
+    {
+      "epoch": 17,
+      "train": 0.14902832426808096,
+      "val": 0.14418418546063969
+    },
+    {
+      "epoch": 18,
+      "train": 0.21462382342327724,
+      "val": 0.14261647854716733
+    },
+    {
+      "epoch": 19,
+      "train": 0.12958762862465598,
+      "val": 0.14139346353327617
+    },
+    {
+      "epoch": 20,
+      "train": 0.1463334887203845,
+      "val": 0.14079872831606713
+    }
+  ],
+  "threshold": 0.253958,
+  "examples": [
+    {
+      "query": "tall seat for a pub counter",
+      "baseline_top1": "painted_wooden_stool",
+      "finetuned_top1": "metal_stool_03",
+      "outcome": "improved",
+      "relevant_ids": [
+        "bar_chair_round_01",
+        "metal_stool_01",
+        "metal_stool_03"
+      ]
+    },
+    {
+      "query": "rusty metal hospital cot without a mattress",
+      "baseline_top1": "rusted_hacksaw",
+      "finetuned_top1": "old_bed_frame",
+      "outcome": "improved",
+      "relevant_ids": [
+        "old_bed_frame"
+      ]
+    },
+    {
+      "query": "old iron light for a city sidewalk",
+      "baseline_top1": "security_light",
+      "finetuned_top1": "street_lamp_02",
+      "outcome": "improved",
+      "relevant_ids": [
+        "street_lamp_01",
+        "street_lamp_02"
+      ]
+    }
+  ],
+  "details": {
+    "headline": {
+      "split": "test",
+      "source": "queries",
+      "n": 50
+    },
+    "recall": {
+      "baseline": {
+        "val": {
+          "assets": {
+            "n": 78,
+            "recall@1": 0.717948717948718,
+            "recall@5": 0.9230769230769231
+          },
+          "groups": {
+            "n": 78,
+            "recall@1": 0.7564102564102564,
+            "recall@5": 0.9358974358974359
+          },
+          "queries": {
+            "n": 50,
+            "recall@1": 0.78,
+            "recall@5": 0.92
+          }
+        },
+        "test": {
+          "assets": {
+            "n": 78,
+            "recall@1": 0.5641025641025641,
+            "recall@5": 0.8589743589743589
+          },
+          "groups": {
+            "n": 78,
+            "recall@1": 0.6025641025641025,
+            "recall@5": 0.8974358974358975
+          },
+          "queries": {
+            "n": 50,
+            "recall@1": 0.78,
+            "recall@5": 0.9
+          }
+        }
+      },
+      "finetuned": {
+        "val": {
+          "assets": {
+            "n": 78,
+            "recall@1": 0.7307692307692307,
+            "recall@5": 0.9615384615384616
+          },
+          "groups": {
+            "n": 78,
+            "recall@1": 0.7692307692307693,
+            "recall@5": 0.9743589743589743
+          },
+          "queries": {
+            "n": 50,
+            "recall@1": 0.78,
+            "recall@5": 0.92
+          }
+        },
+        "test": {
+          "assets": {
+            "n": 78,
+            "recall@1": 0.6153846153846154,
+            "recall@5": 0.8589743589743589
+          },
+          "groups": {
+            "n": 78,
+            "recall@1": 0.7051282051282052,
+            "recall@5": 0.8974358974358975
+          },
+          "queries": {
+            "n": 50,
+            "recall@1": 0.84,
+            "recall@5": 0.9
+          }
+        }
+      }
+    },
+    "threshold_metrics": {
+      "val": {
+        "n_present": 50,
+        "n_absent": 20,
+        "present_accepted": 0.92,
+        "absent_rejected": 1.0,
+        "balanced_accuracy": 0.96,
+        "false_accepts": 0,
+        "false_rejects": 4,
+        "error_rate": 0.05714285714285714,
+        "top1_correct_when_accepted": 0.8260869565217391,
+        "auc": 0.97
+      },
+      "test": {
+        "n_present": 50,
+        "n_absent": 20,
+        "present_accepted": 0.9,
+        "absent_rejected": 0.95,
+        "balanced_accuracy": 0.925,
+        "false_accepts": 1,
+        "false_rejects": 5,
+        "error_rate": 0.08571428571428572,
+        "top1_correct_when_accepted": 0.8222222222222222,
+        "auc": 0.983
+      }
+    },
+    "weights_tag": "finetuned-5dadb02918aa",
+    "training": {
+      "variant": "proj",
+      "lr": 1e-05,
+      "batch_size": 32,
+      "epochs": 20,
+      "seed": 42,
+      "device": "cpu",
+      "best_epoch": 8
+    }
+  }
+}

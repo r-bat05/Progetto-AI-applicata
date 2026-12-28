@@ -222,8 +222,11 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Output creato da modulo blender_engine
-outputs/
+# Modulo 3: dati, pesi e asset generati
+/data/
+/assets_cache/
 
-# File che fa resoconto della cartella
-contesto_progetto.md
+/third_party/
+
+# Cartelle 
+*.zip

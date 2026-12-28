@@ -2,7 +2,7 @@
 
 Assistente vocale per Blender: si descrive una scena a voce, poi la si modifica ("sposta la lampada a sinistra"). Un LLM aggiorna un grafo di scena, gli asset arrivano da Poly Haven (CLIP) o da TripoSR, e un VLM controlla il render e fa correggere gli errori.
 
-## Setup (uguale per tutti)
+## Setup comune
 
 ```bash
 uv sync
@@ -22,16 +22,15 @@ progetto-c4/
 ├── mocks/                  # Dati finti condivisi
 ├── runs/                   # Log delle esecuzioni (JSON)
 └── src/
-    ├── contracts.py        # [BLOCCATO] Schemi Pydantic condivisi
-    ├── interfaces.py       # [BLOCCATO] Firme funzioni dei 4 moduli
-    ├── llm_client.py       # [BLOCCATO] Client OpenAI-compatibile condiviso
-    ├── blender_engine/     # Solo Membro 1
-    ├── voice_agent/        # Solo Membro 2
-    ├── asset_pipeline/     # Solo Membro 3
-    └── eval_web/           # Solo Membro 4
+    ├── contracts.py        # [COMUNE] Schemi Pydantic condivisi
+    ├── interfaces.py       # [COMUNE] Firme funzioni dei 4 moduli
+    ├── llm_client.py       # [COMUNE] Client OpenAI-compatibile condiviso
+    ├── blender_engine/     # Modulo 1 (A)
+    ├── voice_agent/        # Modulo 2 (B)
+    ├── asset_pipeline/     # Modulo 3 (C)
+    └── eval_web/           # Modulo 4 (D)
 ```
 
-I file marcati **[BLOCCATO]** si modificano solo previo accordo rapido su WhatsApp/Discord del gruppo.
 
 ## Regole
 
@@ -69,3 +68,84 @@ Dati finti ma validi, per testare il proprio codice dal Giorno 1 senza aspettare
 - `src/interfaces.py`: le firme ufficiali delle funzioni di ogni modulo.
 - `src/llm_client.py`: client OpenAI-compatibile (Ollama o free tier cloud, si cambia da `.env`).
 - `main.py`: orchestratore che collega i 4 moduli; si sostituiscono gli stub uno alla volta.
+
+
+## Asset 3D (Modulo 3)
+
+Modelli di [Poly Haven](https://polyhaven.com) (CC0). Powered by Poly Haven.
+
+`resolve_asset(description)` riceve una descrizione **in inglese** e restituisce un `.glb`: cerca nel catalogo con CLIP ViT-B/32 fine-tuned, sotto la soglia di confidenza genera l'oggetto con TripoSR e, se qualcosa fallisce, restituisce il cubo di prova. I comandi si lanciano dalla radice del repository (PowerShell).
+
+### Pesi, catalogo e primo avvio
+
+I pesi non sono in Git. Dalla Release [modulo3-v1](https://github.com/r-bat05/Progetto-AI-applicata/releases/tag/modulo3-v1) scaricare nella radice del repository `modulo3_pesi.zip` (pesi fine-tuned, catalogo di 522 modelli, log del training), poi:
+
+```powershell
+uv sync
+Expand-Archive modulo3_pesi.zip -DestinationPath data\asset_pipeline -Force
+uv run python -m src.asset_pipeline.download    # miniature (il catalogo c'è già)
+uv run python -m src.asset_pipeline.retrieve    # indice CLIP
+uv run python -m src.asset_pipeline.api "wooden desk" "a wool rug"
+```
+
+Non usare `download --refresh`: un catalogo più recente cambia split, indice e risultati. Senza i pesi la ricerca usa CLIP zero-shot, per cui la soglia non è calibrata.
+
+Senza GPU, gli oggetti sotto soglia (tappeti esclusi) si ottengono solo se già generati. Quelli dei test sono in `modulo3_triposr.zip`, nella stessa Release:
+
+```powershell
+Expand-Archive modulo3_triposr.zip -DestinationPath assets_cache -Force
+```
+
+### Valutazione
+
+```powershell
+uv run python -m src.asset_pipeline.evaluate --baseline    # CLIP zero-shot
+uv run python -m src.asset_pipeline.evaluate --finetuned   # CLIP fine-tuned
+uv run python -m src.asset_pipeline.evaluate --threshold   # soglia (serve l'indice)
+uv run python -m src.asset_pipeline.export_metrics --train-log data\asset_pipeline\train_log.json
+```
+
+L'ultimo comando scrive `metrics.json` e `threshold.svg` in `src/asset_pipeline/metrics/`. Sul PC che ha fatto il training `--train-log` non serve.
+
+| 50 query di test scritte a mano | Recall@1 | Recall@5 |
+|---|---|---|
+| zero-shot | 78,0% | 90,0% |
+| fine-tuned | 84,0% | 90,0% |
+
+La soglia è 0,253958 (`THRESHOLD` in `config.py`).
+
+### Training (facoltativo: i pesi sono nella Release)
+
+```powershell
+uv run python -m src.asset_pipeline.train
+```
+
+Parte sempre da CLIP zero-shot e salva i checkpoint in `data/asset_pipeline/checkpoints/<run>/`. L'epoca migliore diventa attiva solo se supera in validazione i pesi già presenti: per rifare il training da zero, spostare prima `clip_finetuned.pt`. Con pesi nuovi vanno rifatti `evaluate --finetuned` e `--threshold`, copiati in `config.py` i due valori stampati e rilanciato `export_metrics` (senza `--train-log`).
+
+### Generazione con TripoSR (GPU NVIDIA)
+
+TripoSR non è tra le dipendenze di `uv` (versioni incompatibili). Su Colab con GPU T4, un comando per cella:
+
+```
+!git clone -b modulo_3__asset_pipeline https://github.com/r-bat05/Progetto-AI-applicata.git
+%cd Progetto-AI-applicata
+!git clone https://github.com/VAST-AI-Research/TripoSR.git third_party/TripoSR
+!pip install -q trimesh omegaconf einops imageio rembg onnxruntime accelerate "transformers<5" "diffusers<0.40" "huggingface-hub<1.0"
+!pip install -q scikit-build-core pybind11
+!pip install -q --no-build-isolation git+https://github.com/tatsy/torchmcubes.git
+!python -m src.asset_pipeline.generate --file src/asset_pipeline/inputs/missing_objects.txt
+!python -m src.asset_pipeline.generate --file src/asset_pipeline/checks/step12_colab_objects.txt
+!zip -qr triposr_assets.zip assets_cache/triposr data/asset_pipeline/generated
+from google.colab import files; files.download("triposr_assets.zip")
+```
+
+Poi, nella radice del repository locale: `Expand-Archive triposr_assets.zip -DestinationPath . -Force`. Per un oggetto singolo: `python -m src.asset_pipeline.generate "a bean bag"`.
+
+### Test
+
+```powershell
+uv run python -m src.asset_pipeline.generate --selftest    # senza GPU
+uv run python -m src.asset_pipeline.checks.step12_run             # 30 descrizioni, atteso 0 errori
+```
+
+Senza i `.glb` di TripoSR e senza GPU, aggiungere `--allow-mock` a `step12_run`. L'integrazione con il Modulo 1 (`step12_integration`) richiede Blender: i comandi sono in `src/asset_pipeline/checks/prove_terminale.bat`.
