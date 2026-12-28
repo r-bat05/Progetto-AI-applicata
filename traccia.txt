@@ -1,0 +1,27 @@
+C4 · Costruire scene 3D parlando – Difficile
+Un assistente vocale per Blender: "una stanza di studio con una scrivania di legno vicino alla finestra, luce del mattino", poi "sposta la lampada a sinistra", "camera più bassa, obiettivo 35 mm".
+
+Risorsa principale: BlenderMCP (repo con video demo). Collega un LLM a Blender tramite MCP.
+
+Cosa fare
+
+Installate BlenderMCP e fate funzionare i comandi testuali con un LLM.
+Aggiungete la voce (faster-whisper) e un grafo di scena esplicito (oggetti, posizioni, materiali, luci, camera) che l'agente legge e modifica, invece di scrivere codice alla cieca.
+Gli asset: cercateli su Poly Haven per similarità CLIP, e generate quelli mancanti con TripoSR (immagine → mesh).
+Chiudete il ciclo: un VLM guarda il render e verifica che la scena rispetti la richiesta (oggetti presenti, relazioni "sopra", "vicino a"); se no, l'agente corregge.
+Misurate su 30 descrizioni di scena quante relazioni spaziali sono soddisfatte, con e senza il ciclo di verifica.
+Componente PyTorch: il retrieval degli asset con CLIP, con un piccolo fine-tuning sulle descrizioni di Poly Haven.
+
+Estensione: animazione della camera a voce e render di un breve flythrough.
+
+Cosa consegnare: add-on o script Blender, benchmark delle scene, video delle sessioni a voce.
+
+Compute: laptop con Blender; LLM via API. TripoSR gira con circa 6 GB di VRAM (Colab T4). Librerie: BlenderMCP, bpy, faster-whisper, open_clip_torch, TripoSR.
+
+Altre risorse
+
+Hu et al., SceneCraft: An LLM Agent for Synthesizing 3D Scene as Blender Code; Holodeck
+TripoSR, Hunyuan3D-2, TRELLIS
+API Python di Blender
+Asset: Poly Haven, Objaverse
+Zachary Huang,
