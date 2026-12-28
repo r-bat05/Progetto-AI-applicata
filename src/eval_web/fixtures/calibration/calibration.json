@@ -1,0 +1,1351 @@
+{
+ "cases": [
+  {
+   "case_id": "c01",
+   "image": "c01.png",
+   "user_prompt": "Un cubo rosso sopra il tavolo di legno.",
+   "graph": {
+    "scene_id": "c01",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "table_01",
+      "description": "wooden table",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "bbox_size": [
+       1.2,
+       0.8,
+       0.75
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       0,
+       0,
+       0.75
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": [
+       {
+        "relation": "on_top_of",
+        "target_id": "table_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cube_01",
+      "relation": "on_top_of",
+      "target": "table_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c02",
+   "image": "c02.png",
+   "user_prompt": "Un cubo rosso sopra il tavolo di legno.",
+   "graph": {
+    "scene_id": "c02",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "table_01",
+      "description": "wooden table",
+      "position": [
+       -0.3,
+       0,
+       0
+      ],
+      "bbox_size": [
+       1.2,
+       0.8,
+       0.75
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       0.85,
+       -0.2,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": [
+       {
+        "relation": "on_top_of",
+        "target_id": "table_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cube_01",
+      "relation": "on_top_of",
+      "target": "table_01",
+      "holds": false
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c03",
+   "image": "c03.png",
+   "user_prompt": "Una sfera blu a sinistra del cubo rosso.",
+   "graph": {
+    "scene_id": "c03",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "sphere_01",
+      "description": "blue sphere",
+      "position": [
+       -0.7,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.32
+      ],
+      "spatial_relations": [
+       {
+        "relation": "left_of",
+        "target_id": "cube_01"
+       }
+      ]
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       0.5,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": []
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "sphere_01",
+      "relation": "left_of",
+      "target": "cube_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c04",
+   "image": "c04.png",
+   "user_prompt": "Una sfera blu a sinistra del cubo rosso.",
+   "graph": {
+    "scene_id": "c04",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "sphere_01",
+      "description": "blue sphere",
+      "position": [
+       0.7,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.32
+      ],
+      "spatial_relations": [
+       {
+        "relation": "left_of",
+        "target_id": "cube_01"
+       }
+      ]
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       -0.5,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": []
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "sphere_01",
+      "relation": "left_of",
+      "target": "cube_01",
+      "holds": false
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c05",
+   "image": "c05.png",
+   "user_prompt": "Un cilindro verde a destra del tavolo e una sfera blu a sinistra del tavolo.",
+   "graph": {
+    "scene_id": "c05",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "table_01",
+      "description": "wooden table",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "bbox_size": [
+       1.2,
+       0.8,
+       0.75
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "cylinder_01",
+      "description": "green cylinder",
+      "position": [
+       1.0,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.22,
+       0.22,
+       0.45
+      ],
+      "spatial_relations": [
+       {
+        "relation": "right_of",
+        "target_id": "table_01"
+       }
+      ]
+     },
+     {
+      "id": "sphere_01",
+      "description": "blue sphere",
+      "position": [
+       -1.0,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.32
+      ],
+      "spatial_relations": [
+       {
+        "relation": "left_of",
+        "target_id": "table_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cylinder_01",
+      "relation": "right_of",
+      "target": "table_01",
+      "holds": true
+     },
+     {
+      "subject": "sphere_01",
+      "relation": "left_of",
+      "target": "table_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c06",
+   "image": "c06.png",
+   "user_prompt": "Il cilindro verde dietro il tavolo, il cubo rosso sopra il tavolo.",
+   "graph": {
+    "scene_id": "c06",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "table_01",
+      "description": "wooden table",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "bbox_size": [
+       1.2,
+       0.8,
+       0.75
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "cylinder_01",
+      "description": "green cylinder",
+      "position": [
+       0.2,
+       -0.85,
+       0
+      ],
+      "bbox_size": [
+       0.22,
+       0.22,
+       0.45
+      ],
+      "spatial_relations": [
+       {
+        "relation": "behind",
+        "target_id": "table_01"
+       }
+      ]
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       0,
+       0,
+       0.75
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": [
+       {
+        "relation": "on_top_of",
+        "target_id": "table_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cylinder_01",
+      "relation": "behind",
+      "target": "table_01",
+      "holds": false
+     },
+     {
+      "subject": "cube_01",
+      "relation": "on_top_of",
+      "target": "table_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c07",
+   "image": "c07.png",
+   "user_prompt": "Il cubo rosso a sinistra della sfera blu.",
+   "graph": {
+    "scene_id": "c07",
+    "camera_position": [
+     4.0,
+     0.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       -0.7,
+       -0.35,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": [
+       {
+        "relation": "left_of",
+        "target_id": "sphere_01"
+       }
+      ]
+     },
+     {
+      "id": "sphere_01",
+      "description": "blue sphere",
+      "position": [
+       0.5,
+       0.35,
+       0
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.32
+      ],
+      "spatial_relations": []
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cube_01",
+      "relation": "left_of",
+      "target": "sphere_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c08",
+   "image": "c08.png",
+   "user_prompt": "La sfera blu a sinistra del cubo rosso.",
+   "graph": {
+    "scene_id": "c08",
+    "camera_position": [
+     4.0,
+     0.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       -0.7,
+       -0.35,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "sphere_01",
+      "description": "blue sphere",
+      "position": [
+       0.5,
+       0.35,
+       0
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.32
+      ],
+      "spatial_relations": [
+       {
+        "relation": "left_of",
+        "target_id": "cube_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "sphere_01",
+      "relation": "left_of",
+      "target": "cube_01",
+      "holds": false
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c09",
+   "image": "c09.png",
+   "user_prompt": "Il cubo rosso a sinistra della sfera blu.",
+   "graph": {
+    "scene_id": "c09",
+    "camera_position": [
+     0.0,
+     4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       -0.6,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": [
+       {
+        "relation": "left_of",
+        "target_id": "sphere_01"
+       }
+      ]
+     },
+     {
+      "id": "sphere_01",
+      "description": "blue sphere",
+      "position": [
+       0.6,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.32
+      ],
+      "spatial_relations": []
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cube_01",
+      "relation": "left_of",
+      "target": "sphere_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c10",
+   "image": "c10.png",
+   "user_prompt": "Il cilindro verde davanti al cubo rosso.",
+   "graph": {
+    "scene_id": "c10",
+    "camera_position": [
+     0.0,
+     4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "cylinder_01",
+      "description": "green cylinder",
+      "position": [
+       0.25,
+       -0.6,
+       0
+      ],
+      "bbox_size": [
+       0.22,
+       0.22,
+       0.45
+      ],
+      "spatial_relations": [
+       {
+        "relation": "in_front_of",
+        "target_id": "cube_01"
+       }
+      ]
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       -0.25,
+       0.4,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": []
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cylinder_01",
+      "relation": "in_front_of",
+      "target": "cube_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c11",
+   "image": "c11.png",
+   "user_prompt": "Il cilindro verde davanti al cubo rosso.",
+   "graph": {
+    "scene_id": "c11",
+    "camera_position": [
+     0.0,
+     4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "cylinder_01",
+      "description": "green cylinder",
+      "position": [
+       -0.25,
+       0.6,
+       0
+      ],
+      "bbox_size": [
+       0.22,
+       0.22,
+       0.45
+      ],
+      "spatial_relations": [
+       {
+        "relation": "in_front_of",
+        "target_id": "cube_01"
+       }
+      ]
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       0.25,
+       -0.4,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": []
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cylinder_01",
+      "relation": "in_front_of",
+      "target": "cube_01",
+      "holds": false
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c12",
+   "image": "c12.png",
+   "user_prompt": "Il cubo rosso a destra della sfera blu.",
+   "graph": {
+    "scene_id": "c12",
+    "camera_position": [
+     2.8284,
+     -2.8284,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       0.7,
+       0.1,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": [
+       {
+        "relation": "right_of",
+        "target_id": "sphere_01"
+       }
+      ]
+     },
+     {
+      "id": "sphere_01",
+      "description": "blue sphere",
+      "position": [
+       -0.5,
+       -0.1,
+       0
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.32
+      ],
+      "spatial_relations": []
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cube_01",
+      "relation": "right_of",
+      "target": "sphere_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c13",
+   "image": "c13.png",
+   "user_prompt": "Un cilindro verde vicino al cubo rosso.",
+   "graph": {
+    "scene_id": "c13",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       -0.2,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "cylinder_01",
+      "description": "green cylinder",
+      "position": [
+       0.2,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.22,
+       0.22,
+       0.45
+      ],
+      "spatial_relations": [
+       {
+        "relation": "next_to",
+        "target_id": "cube_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cylinder_01",
+      "relation": "next_to",
+      "target": "cube_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c14",
+   "image": "c14.png",
+   "user_prompt": "Un cilindro verde vicino al cubo rosso.",
+   "graph": {
+    "scene_id": "c14",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       -1.4,
+       0.4,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "cylinder_01",
+      "description": "green cylinder",
+      "position": [
+       1.4,
+       -0.4,
+       0
+      ],
+      "bbox_size": [
+       0.22,
+       0.22,
+       0.45
+      ],
+      "spatial_relations": [
+       {
+        "relation": "next_to",
+        "target_id": "cube_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cylinder_01",
+      "relation": "next_to",
+      "target": "cube_01",
+      "holds": false
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c15",
+   "image": "c15.png",
+   "user_prompt": "Un cubo rosso sopra il tavolo di legno.",
+   "graph": {
+    "scene_id": "c15",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "table_01",
+      "description": "wooden table",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "bbox_size": [
+       1.2,
+       0.8,
+       0.75
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       0,
+       0,
+       0.75
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": [
+       {
+        "relation": "on_top_of",
+        "target_id": "table_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cube_01",
+      "relation": "on_top_of",
+      "target": "table_01",
+      "holds": false
+     }
+    ],
+    "missing_ids": [
+     "cube_01"
+    ],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c16",
+   "image": "c16.png",
+   "user_prompt": "Un tavolo di legno con sopra un cono giallo.",
+   "graph": {
+    "scene_id": "c16",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "table_01",
+      "description": "wooden table",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "bbox_size": [
+       1.2,
+       0.8,
+       0.75
+      ],
+      "spatial_relations": []
+     }
+    ]
+   },
+   "truth": {
+    "relations": [],
+    "missing_ids": [],
+    "missing_names": [
+     "yellow cone"
+    ]
+   }
+  },
+  {
+   "case_id": "c17",
+   "image": "c17.png",
+   "user_prompt": "Un cono giallo sul tavolo e una sfera blu dietro al tavolo.",
+   "graph": {
+    "scene_id": "c17",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "table_01",
+      "description": "wooden table",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "bbox_size": [
+       1.2,
+       0.8,
+       0.75
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "cone_01",
+      "description": "yellow cone",
+      "position": [
+       0.25,
+       0,
+       0.75
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.4
+      ],
+      "spatial_relations": [
+       {
+        "relation": "on_top_of",
+        "target_id": "table_01"
+       }
+      ]
+     },
+     {
+      "id": "sphere_01",
+      "description": "blue sphere",
+      "position": [
+       0.85,
+       0.9,
+       0
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.32
+      ],
+      "spatial_relations": [
+       {
+        "relation": "behind",
+        "target_id": "table_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cone_01",
+      "relation": "on_top_of",
+      "target": "table_01",
+      "holds": true
+     },
+     {
+      "subject": "sphere_01",
+      "relation": "behind",
+      "target": "table_01",
+      "holds": true
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c18",
+   "image": "c18.png",
+   "user_prompt": "Un cubo rosso sopra il tavolo di legno.",
+   "graph": {
+    "scene_id": "c18",
+    "camera_position": [
+     0.0,
+     -4.0,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "table_01",
+      "description": "wooden table",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "bbox_size": [
+       1.2,
+       0.8,
+       0.75
+      ],
+      "spatial_relations": []
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       0,
+       -0.1,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": [
+       {
+        "relation": "on_top_of",
+        "target_id": "table_01"
+       }
+      ]
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "cube_01",
+      "relation": "on_top_of",
+      "target": "table_01",
+      "holds": false
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  },
+  {
+   "case_id": "c19",
+   "image": "c19.png",
+   "user_prompt": "La sfera blu a destra del cubo rosso.",
+   "graph": {
+    "scene_id": "c19",
+    "camera_position": [
+     2.8284,
+     -2.8284,
+     2.2
+    ],
+    "camera_target": [
+     0.0,
+     0.0,
+     0.6
+    ],
+    "camera_focal_mm": 35.0,
+    "objects": [
+     {
+      "id": "sphere_01",
+      "description": "blue sphere",
+      "position": [
+       -0.6,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.32,
+       0.32,
+       0.32
+      ],
+      "spatial_relations": [
+       {
+        "relation": "right_of",
+        "target_id": "cube_01"
+       }
+      ]
+     },
+     {
+      "id": "cube_01",
+      "description": "red cube",
+      "position": [
+       0.6,
+       0,
+       0
+      ],
+      "bbox_size": [
+       0.3,
+       0.3,
+       0.3
+      ],
+      "spatial_relations": []
+     }
+    ]
+   },
+   "truth": {
+    "relations": [
+     {
+      "subject": "sphere_01",
+      "relation": "right_of",
+      "target": "cube_01",
+      "holds": false
+     }
+    ],
+    "missing_ids": [],
+    "missing_names": []
+   }
+  }
+ ]
+}

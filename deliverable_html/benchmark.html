@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><a href="index.html">Sessioni</a><a href="viewer.html">Viewer 3D</a><a href="benchmark.html" aria-current="page">Benchmark</a></nav>
+<p id="banner" hidden>DATI DI PROVA: non sono risultati sperimentali.</p>
+<main class="page">
+  <p id="empty" hidden>Nessun benchmark incluso: rigenera il sito con --bench seguito dalla cartella del batch.</p>
+  <div id="bench">
+    <h1>Con e senza verifica VLM</h1>
+    <div class="scroll" id="kpi"></div>
+    <p id="paired"></p>
+    <div class="charts">
+      <section><h2>Relazioni soddisfatte per categoria (%)</h2><canvas id="categories"></canvas></section>
+      <section><h2>Tentativi per turno</h2><canvas id="attempts"></canvas></section>
+    </div>
+    <h2>Scene</h2>
+    <div class="bar">
+      <select id="category" aria-label="Categoria"></select>
+      <select id="outcome" aria-label="Esito"></select>
+    </div>
+    <div class="scroll" id="scenes"></div>
+    <div id="detail" class="attempts"></div>
+  </div>
+  <h2>Calibrazione del giudice VLM</h2>
+  <div id="calibration"></div>
+  <h2>Retrieval degli asset con CLIP</h2>
+  <div id="clip"></div>
+</main>
+<script src="data/sessions.js"></script>
+<script src="data/bench.js"></script>
+<script src="vendor/chart.umd.js"></script>
+<script src="benchmark.js"></script>
+</body>
+</html>
