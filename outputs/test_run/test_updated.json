@@ -1,0 +1,940 @@
+{
+  "scene_id": "demo_study",
+  "lighting_preset": "morning_sun",
+  "camera_position": [
+    3.0,
+    -3.0,
+    2.0
+  ],
+  "camera_target": [
+    0.0,
+    0.0,
+    0.8
+  ],
+  "camera_focal_mm": 35.0,
+  "flythrough_keyframes": [
+    {
+      "frame": 1,
+      "position": [
+        3.0,
+        -3.0,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 2,
+      "position": [
+        3.3019,
+        -2.6641,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 3,
+      "position": [
+        3.5664,
+        -2.2981,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 4,
+      "position": [
+        3.7904,
+        -1.906,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 5,
+      "position": [
+        3.9715,
+        -1.4923,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 6,
+      "position": [
+        4.1077,
+        -1.0617,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 7,
+      "position": [
+        4.1972,
+        -0.619,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 8,
+      "position": [
+        4.2393,
+        -0.1694,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 9,
+      "position": [
+        4.2332,
+        0.2822,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 10,
+      "position": [
+        4.1793,
+        0.7305,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 11,
+      "position": [
+        4.0779,
+        1.1706,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 12,
+      "position": [
+        3.9304,
+        1.5975,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 13,
+      "position": [
+        3.7383,
+        2.0062,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 14,
+      "position": [
+        3.5039,
+        2.3922,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 15,
+      "position": [
+        3.2298,
+        2.7511,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 16,
+      "position": [
+        2.9191,
+        3.0788,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 17,
+      "position": [
+        2.5753,
+        3.3716,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 18,
+      "position": [
+        2.2023,
+        3.6263,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 19,
+      "position": [
+        1.8044,
+        3.8398,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 20,
+      "position": [
+        1.386,
+        4.0099,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 21,
+      "position": [
+        0.9519,
+        4.1345,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 22,
+      "position": [
+        0.5071,
+        4.2122,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 23,
+      "position": [
+        0.0565,
+        4.2423,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 24,
+      "position": [
+        -0.3948,
+        4.2242,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 25,
+      "position": [
+        -0.8415,
+        4.1583,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 26,
+      "position": [
+        -1.2788,
+        4.0453,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 27,
+      "position": [
+        -1.7015,
+        3.8865,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 28,
+      "position": [
+        -2.105,
+        3.6836,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 29,
+      "position": [
+        -2.4846,
+        3.439,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 30,
+      "position": [
+        -2.8361,
+        3.1554,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 31,
+      "position": [
+        -3.1554,
+        2.8361,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 32,
+      "position": [
+        -3.439,
+        2.4846,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 33,
+      "position": [
+        -3.6836,
+        2.105,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 34,
+      "position": [
+        -3.8865,
+        1.7015,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 35,
+      "position": [
+        -4.0453,
+        1.2788,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 36,
+      "position": [
+        -4.1583,
+        0.8415,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 37,
+      "position": [
+        -4.2242,
+        0.3948,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 38,
+      "position": [
+        -4.2423,
+        -0.0565,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 39,
+      "position": [
+        -4.2122,
+        -0.5071,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 40,
+      "position": [
+        -4.1345,
+        -0.9519,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 41,
+      "position": [
+        -4.0099,
+        -1.386,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 42,
+      "position": [
+        -3.8398,
+        -1.8044,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 43,
+      "position": [
+        -3.6263,
+        -2.2023,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 44,
+      "position": [
+        -3.3716,
+        -2.5753,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 45,
+      "position": [
+        -3.0788,
+        -2.9191,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 46,
+      "position": [
+        -2.7511,
+        -3.2298,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 47,
+      "position": [
+        -2.3922,
+        -3.5039,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 48,
+      "position": [
+        -2.0062,
+        -3.7383,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 49,
+      "position": [
+        -1.5975,
+        -3.9304,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 50,
+      "position": [
+        -1.1706,
+        -4.0779,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 51,
+      "position": [
+        -0.7305,
+        -4.1793,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 52,
+      "position": [
+        -0.2822,
+        -4.2332,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 53,
+      "position": [
+        0.1694,
+        -4.2393,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 54,
+      "position": [
+        0.619,
+        -4.1972,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 55,
+      "position": [
+        1.0617,
+        -4.1077,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 56,
+      "position": [
+        1.4923,
+        -3.9715,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 57,
+      "position": [
+        1.906,
+        -3.7904,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 58,
+      "position": [
+        2.2981,
+        -3.5664,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 59,
+      "position": [
+        2.6641,
+        -3.3019,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    },
+    {
+      "frame": 60,
+      "position": [
+        3.0,
+        -3.0,
+        2.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "focal_mm": 35.0
+    }
+  ],
+  "objects": [
+    {
+      "id": "desk_01",
+      "description": "wooden desk",
+      "mesh_path": null,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "material_preset": "walnut_wood",
+      "bbox_size": [
+        1.6,
+        0.8,
+        0.75
+      ],
+      "spatial_relations": []
+    },
+    {
+      "id": "lamp_01",
+      "description": "vintage brass desk lamp",
+      "mesh_path": null,
+      "position": [
+        0.0,
+        0.0,
+        0.75
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "material_preset": null,
+      "bbox_size": [
+        0.25,
+        0.25,
+        0.4
+      ],
+      "spatial_relations": [
+        {
+          "relation": "on_top_of",
+          "target_id": "desk_01",
+          "offset_m": 0.05
+        }
+      ]
+    },
+    {
+      "id": "plant_01",
+      "description": "green potted plant",
+      "mesh_path": "C:\\Users\\Gianluca\\Documents\\Unimore\\ANNO III\\iapp\\progettoIA\\Progetto-AI-applicata-moduloA\\mocks\\dummy_asset.glb",
+      "position": [
+        1.4,
+        0.0,
+        0.0
+      ],
+      "rotation_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": 1.0,
+      "material_preset": "gray_fabric",
+      "bbox_size": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "spatial_relations": [
+        {
+          "relation": "right_of",
+          "target_id": "desk_01",
+          "offset_m": 0.1
+        }
+      ]
+    }
+  ]
+}
