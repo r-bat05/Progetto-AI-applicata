@@ -24,7 +24,7 @@ def transcribe(audio_path: Path, language: Optional[str] = None) -> str:
     return " ".join(s.text.strip() for s in segments).strip()
 
 
-def record_wav(path: Path, seconds: float = 6.0, samplerate: int = 16000) -> Path:
+def record_wav(path: Path, seconds: float = 10.0, samplerate: int = 16000) -> Path:
     """Registra dal microfono (serve `sounddevice`, extra `voice`)."""
     import sounddevice as sd
     data = sd.rec(int(seconds * samplerate), samplerate=samplerate, channels=1, dtype="int16")

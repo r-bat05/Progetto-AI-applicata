@@ -63,9 +63,19 @@ def resolve_asset(description: str) -> AssetResult:
         if score >= config.THRESHOLD and not forced:
             source = "polyhaven_clip"
             mesh_path = _relative_posix(convert.from_polyhaven(asset_id))
+            cache_status = "miss"
         else:
-            source = "triposr"
-            mesh_path = _relative_posix(generate.from_text(text))
+            local_hit = retrieve.search_local_triposr(text)
+            if local_hit is not None:
+                local_path, local_score = local_hit
+                source = "triposr"
+                mesh_path = _relative_posix(local_path)
+                score = local_score
+                cache_status = "semantic_hit"
+            else:
+                source = "triposr"
+                mesh_path = _relative_posix(generate.from_text(text))
+                cache_status = "miss"
         if not (config.REPO_ROOT / mesh_path).is_file():
             raise FileNotFoundError(f"il .glb non esiste: {mesh_path}")
 
@@ -73,7 +83,7 @@ def resolve_asset(description: str) -> AssetResult:
             mesh_path=mesh_path, source=source, similarity_score=score,
             metadata={"query": description, "normalized_query": text,
                       "nearest_id": asset_id, "forced_generate": forced,
-                      "cache": "miss"})
+                      "cache": cache_status})
         cache.put(key, result)
         return result
     except Exception as exc:  # noqa: BLE001 - il contratto: mai eccezioni, al massimo il mock

@@ -267,7 +267,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("session", help="registra una sessione dimostrativa a voce o a testo")
     p.add_argument("inputs", nargs="*", help="comandi o file audio, in ordine (vuoto = interattivo)")
     p.add_argument("--name", required=True, help="nome della sessione (lettere, cifre, - e _)")
-    p.add_argument("--mic", type=float, help="secondi registrati dal microfono premendo Invio")
+    p.add_argument("--mic", type=float, nargs="?", const=10.0,
+                   help="secondi registrati dal microfono premendo Invio (default 10)")
     p.add_argument("--no-verify", action="store_true", help="senza ciclo VLM")
     p.add_argument("--max-corrections", type=int, default=2)
     p.add_argument("--out", type=Path, default=REPO_ROOT / "data" / "sessions")

@@ -5,10 +5,36 @@ Assistente vocale per Blender: si descrive una scena a voce, poi la si modifica 
 ## Setup comune
 
 ```bash
-uv sync
+uv sync --extra voice
 cp .env.example .env
 ollama pull qwen3-vl:8b
 uv run python main.py "sposta la lampada a sinistra"   # test end-to-end con gli stub
+```
+
+## Modalità di esecuzione: Locale vs Cloud/Ibrida (`.env`)
+
+Il progetto supporta **due modalità** intercambiabili modificando solo il file `.env`:
+
+1. **Modalità 100% Locale (default in `.env.example`):**
+   * **LLM / VLM:** Ollama in locale (`qwen3-vl:8b`), senza chiavi API esterne.
+   * **STT (Whisper) e CLIP (Modulo 3):** girano su CPU (`0 VRAM`).
+   * **Asset 3D:** usa Poly Haven + i `.glb` pre-generati in `assets_cache/triposr/` (con ricerca semantica CLIP anche per sinonimi/varianti).
+
+2. **Modalità Cloud Veloce + Generazione 3D Live (consigliata per demo su portatili con poca VRAM):**
+   * **LLM / VLM veloci:** se Ollama locale risulta lento, in `.env` puoi commentare il blocco Ollama e attivare Google AI Studio (`gemini-3.5-flash-lite`) con la tua `LLM_API_KEY`.
+   * **Generazione nuovi `.glb` 3D dal vivo (senza Colab):** quando chiedi un oggetto nuovo non presente né su Poly Haven né nella cache locale, il Modulo 3 genera automaticamente il modello 3D nel cloud (`Pollinations.ai` + Hugging Face Space `TencentARC/InstantMesh`) e lo normalizza in metri/pivot.
+   * **Token Hugging Face (`HF_TOKEN`):** crea un token **Read** su <https://huggingface.co/settings/tokens> e aggiungilo in `.env` (`HF_TOKEN=hf_...`). La creazione del token è gratuita, ma l'esecuzione su ZeroGPU ha una **quota gratuita giornaliera limitata** (senza token la quota anonima per IP si esaurisce quasi subito).
+
+> **Perché evitare Colab durante la demo:** l'approccio con Colab è scomodo per una presentazione perché spezza il flusso in più passaggi manuali (andare su Colab -> generare -> scaricare lo zip -> estrarlo in locale -> rilanciare da terminale -> aprire il sito). Con `HF_TOKEN` + la ricerca semantica locale, invece, **parli -> la scena e i `.glb` vengono generati subito -> generi e apri `index.html`**.
+
+### Flusso completo demo vocale -> sito HTML
+
+```powershell
+# 1. Registra e esegui i turni a voce (10 secondi di default per parlare)
+uv run --extra voice python -m src.eval_web session --name demo_live --mic
+
+# 2. Genera le pagine HTML della sessione e apri data/demo_site/index.html
+uv run python -m src.eval_web site --runs data/sessions/demo_live --out data/demo_site
 ```
 
 ## Struttura della directory
@@ -122,7 +148,9 @@ uv run python -m src.asset_pipeline.train
 
 Parte sempre da CLIP zero-shot e salva i checkpoint in `data/asset_pipeline/checkpoints/<run>/`. L'epoca migliore diventa attiva solo se supera in validazione i pesi già presenti: per rifare il training da zero, spostare prima `clip_finetuned.pt`. Con pesi nuovi vanno rifatti `evaluate --finetuned` e `--threshold`, copiati in `config.py` i due valori stampati e rilanciato `export_metrics` (senza `--train-log`).
 
-### Generazione con TripoSR (GPU NVIDIA)
+### Generazione con TripoSR (GPU NVIDIA / Colab — opzionale)
+
+> **Nota:** Colab **non è più necessario** per l'uso normale o per la demo dal vivo: se in locale non è disponibile TripoSR con CUDA, la pipeline usa automaticamente la generazione 3D cloud (`Pollinations.ai` + `TencentARC/InstantMesh` con `HF_TOKEN` in `.env`). Questa sezione resta solo come alternativa opzionale per pre-generare grandi batch di asset offline.
 
 TripoSR non è tra le dipendenze di `uv` (versioni incompatibili). Su Colab con GPU T4, un comando per cella:
 

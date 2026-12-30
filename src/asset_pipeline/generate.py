@@ -18,14 +18,17 @@ Uso (dalla radice del repository):
     uv run python -m src.asset_pipeline.generate --from-mesh mesh_grezza.ply "a bean bag"
     uv run python -m src.asset_pipeline.generate --selftest
     uv run python -m src.asset_pipeline.generate --filter-missing   (serve l'indice CLIP)
-    uv run python -m src.asset_pipeline.generate --image-only "a bean bag"   (GPU: Colab)
-    uv run python -m src.asset_pipeline.generate --raw-only "a bean bag"     (GPU: Colab)
+    uv run python -m src.asset_pipeline.generate --image-only "a bean bag"   (opzionale, GPU/Colab)
+    uv run python -m src.asset_pipeline.generate --raw-only "a bean bag"     (opzionale, GPU/Colab)
     uv run python -m src.asset_pipeline.generate "a bean bag" "a ceramic mug"
     uv run python -m src.asset_pipeline.generate --file oggetti.txt --force
 
-La generazione vera richiede una GPU; un asset gia' in cache si ottiene anche senza.
+Il progetto non dipende da Colab: senza GPU CUDA locale (o senza pre-generazione
+manuale su Colab) la pipeline usa automaticamente il fallback cloud (generate_cloud.py
+con HF_TOKEN in .env); un asset gia' in cache si ottiene istantaneamente anche offline.
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -89,7 +92,20 @@ def generate_batch(descriptions, force: bool = False) -> dict[str, Path | Except
             results[text] = _detach(exc)
     gpu_pending = [text for text in pending if text not in flat]
     if gpu_pending:
-        results.update(_run_pipeline(gpu_pending))
+        try:
+            results.update(_run_pipeline(gpu_pending))
+        except RuntimeError as gpu_exc:
+            if os.getenv("DISABLE_CLOUD_3D") == "1":
+                for text in gpu_pending:
+                    results[text] = _detach(gpu_exc)
+            else:
+                from src.asset_pipeline.helper_generate.generate_cloud import generate_cloud_glb
+                for text in gpu_pending:
+                    try:
+                        results[text] = generate_cloud_glb(text)
+                        print(f"cloud 3D  : {results[text].as_posix()}")
+                    except Exception as cloud_exc:  # noqa: BLE001
+                        results[text] = _detach(cloud_exc)
     return results
 
 

@@ -193,6 +193,25 @@ def search(description: str, k: int = 5) -> list[tuple[str, float]]:
     return rank(query, gallery, ids, k)[0]
 
 
+def search_local_triposr(description: str, min_score: float = 0.85) -> tuple[Path, float] | None:
+    """Cerca un .glb gia' presente in assets_cache/triposr/ per similarita' CLIP sul nome."""
+    if not description.strip() or not config.GENERATED_GLB_DIR.is_dir():
+        return None
+    files = sorted(config.GENERATED_GLB_DIR.glob("*.glb"))
+    if not files:
+        return None
+    labels = [f.stem.rsplit("_", 1)[0].replace("_", " ") for f in files]
+    model, tokenizer, _, _ = _runtime()
+    q_emb = encode_texts(model, tokenizer, [description], config.INFERENCE_DEVICE)
+    c_emb = encode_texts(model, tokenizer, labels, config.INFERENCE_DEVICE)
+    scores = (q_emb @ c_emb.T).squeeze(0)
+    best_idx = int(torch.argmax(scores).item())
+    best_score = float(scores[best_idx].item())
+    if best_score >= min_score:
+        return files[best_idx], best_score
+    return None
+
+
 # --- Controllo manuale ------------------------------------------------------
 
 def main() -> int:

@@ -3,7 +3,9 @@
 torch, diffusers, rembg, PIL e tsr si importano solo dentro le funzioni: il file
 si puo' importare anche nell'ambiente uv senza GPU.
 
-Non si lancia direttamente. Si usa da (su Colab o PC NVIDIA, dalla radice del repository):
+Non si lancia direttamente. Si usa solo se si vuole eseguire TripoSR in locale su PC
+NVIDIA o pre-generare a mano su Colab (opzionale: senza GPU CUDA il progetto usa
+automaticamente generate_cloud.py con HF_TOKEN in .env):
     uv run python -m src.asset_pipeline.generate "a bean bag"
 """
 import gc
@@ -37,11 +39,12 @@ def _require_cuda() -> None:
     try:
         import torch
     except ImportError as exc:
-        raise RuntimeError("torch non e' installato: la generazione si fa su Colab o su un PC "
-                           "NVIDIA con un ambiente separato (pre-genera con --file su Colab)"
+        raise RuntimeError("torch non e' installato: usa generate_cloud.py con HF_TOKEN in .env "
+                           "oppure pre-genera a mano su Colab/PC NVIDIA con --file"
                            ) from exc
     if not torch.cuda.is_available():
-        raise RuntimeError("TripoSR richiede una GPU CUDA: pre-genera con --file su Colab")
+        raise RuntimeError("TripoSR locale richiede una GPU CUDA (altrimenti il fallback cloud usa HF_TOKEN, "
+                           "oppure puoi pre-generare a mano con --file su Colab)")
 
 
 def _require_backend() -> None:

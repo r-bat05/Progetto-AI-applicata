@@ -1,7 +1,7 @@
 """Prova interattiva dell'agente (senza Blender).
   uv run python -m src.voice_agent.cli                       # scrivi comandi
   uv run python -m src.voice_agent.cli --wav comando.wav
-  uv run python -m src.voice_agent.cli --mic 6               # registra 6 s (uv sync --extra voice)
+  uv run python -m src.voice_agent.cli --mic 10              # registra 10 s (uv sync --extra voice)
 """
 import argparse
 from pathlib import Path
@@ -14,7 +14,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", default="mocks/sample_scene_graph.json")
     ap.add_argument("--wav")
-    ap.add_argument("--mic", type=float, help="secondi di registrazione")
+    ap.add_argument("--mic", type=float, nargs="?", const=10.0, help="secondi di registrazione (default 10)")
     args = ap.parse_args()
     graph = SceneGraph.model_validate_json(Path(args.scene).read_text())
 
